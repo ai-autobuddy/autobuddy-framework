@@ -32,6 +32,8 @@
 
 </div>
 
+<p align="center"><sub>💡 按住 <b>Ctrl</b>（macOS 为 <b>⌘</b>）点击链接，可在新标签页打开，不离开本页</sub></p>
+
 ---
 
 ## 📌 项目介绍
@@ -106,6 +108,8 @@
 | 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
+
+> 💡 **新标签打开**：按住 **Ctrl**（macOS 为 **⌘**）点击任意链接，可在新标签页打开，不离开本页。
 
 ---
 
