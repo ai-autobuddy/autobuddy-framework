@@ -7,9 +7,9 @@
   "engines": {
     "node": ">=18"
   },
-  "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js",
+    "start": "node scripts/serve.js",
+    "verify": "node scripts/verify.js",
     "build:web": "node scripts/build-web.js",
     "example": "node examples/sample-tool-advisor/index.js"
   },
@@ -21,9 +21,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/DaNiu-AI/autobuddy-framework.git"
+    "url": "https://github.com/ai-autobuddy/autobuddy-framework.git"
   },
-  "homepage": "https://www.daniu-ai.com",
+  "homepage": "https://autobuddy.com.cn/",
   "keywords": [
     "ai-agent",
     "bff",
