@@ -8,6 +8,7 @@
 | ・ 资源 | ・ 地址 |
 | --- | --- |
 | **官网** | **https://autobuddy.com.cn/** |
+| **网页版真实体验** | **https://daniu-ai.com/autobuddy/** |
 | 商业白皮书 V5.0 | https://www.daniu-ai.com/autobuddy/whitepaper.html |
 | 操作文档 | https://daniu-ai.com/autobuddy/docs/ |
 | 本仓库 | https://github.com/ai-autobuddy/autobuddy-framework |
