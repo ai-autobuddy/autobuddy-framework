@@ -9,26 +9,26 @@
 
 <div align="center">
 
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework"><img src="https://img.shields.io/badge/Version-v0.1.0-185FA5?style=flat-square" alt="Version" /></a>
-<a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework/pulls"><img src="https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square" alt="PRs welcome" /></a>
+<a href="LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.1.0-185FA5?style=flat-square" alt="Version" /></a>
+<a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework/pulls" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square" alt="PRs welcome" /></a>
 <br/>
-<a href="https://autobuddy.com.cn/"><img src="https://img.shields.io/badge/Website-autobuddy.com.cn-16A34A?style=flat-square" alt="Website" /></a>
-<a href="https://daniu-ai.com/autobuddy/"><img src="https://img.shields.io/badge/Live%20Demo-Open-EA580C?style=flat-square" alt="Live Demo" /></a>
-<a href="https://www.daniu-ai.com/autobuddy/whitepaper.html"><img src="https://img.shields.io/badge/Whitepaper-V5.0-6D28D9?style=flat-square" alt="Whitepaper" /></a>
-<a href="https://daniu-ai.com/autobuddy/docs/"><img src="https://img.shields.io/badge/Docs-Operation%20Guide-2563EB?style=flat-square" alt="Docs" /></a>
+<a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Website-autobuddy.com.cn-16A34A?style=flat-square" alt="Website" /></a>
+<a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Live%20Demo-Open-EA580C?style=flat-square" alt="Live Demo" /></a>
+<a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Whitepaper-V5.0-6D28D9?style=flat-square" alt="Whitepaper" /></a>
+<a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Docs-Operation%20Guide-2563EB?style=flat-square" alt="Docs" /></a>
 <br/>
-<a href="https://www.electronjs.org/"><img src="https://img.shields.io/badge/Electron-3%20Layers-47848F?style=flat-square" alt="Electron" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework#十接入路径"><img src="https://img.shields.io/badge/MCP-Ready-7C3AED?style=flat-square" alt="MCP Ready" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规"><img src="https://img.shields.io/badge/Local%20First-Yes-0F6E56?style=flat-square" alt="Local First" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规"><img src="https://img.shields.io/badge/Zero%20Retention-Yes-185FA5?style=flat-square" alt="Zero Retention" /></a>
+<a href="https://www.electronjs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Electron-3%20Layers-47848F?style=flat-square" alt="Electron" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework#十接入路径" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/MCP-Ready-7C3AED?style=flat-square" alt="MCP Ready" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Local%20First-Yes-0F6E56?style=flat-square" alt="Local First" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Zero%20Retention-Yes-185FA5?style=flat-square" alt="Zero Retention" /></a>
 
 </div>
 
 <div align="center">
 
-[🌐 官网](https://autobuddy.com.cn/) ・ [🖥️ 网页版真实体验](https://daniu-ai.com/autobuddy/) ・ [📘 商业白皮书 V5.0](https://www.daniu-ai.com/autobuddy/whitepaper.html) ・ [📖 操作文档](https://daniu-ai.com/autobuddy/docs/) ・ [💻 源码仓库](https://github.com/ai-autobuddy/autobuddy-framework)
+<a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">🌐 官网</a> ・ <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">🖥️ 网页版真实体验</a> ・ <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">📘 商业白皮书 V5.0</a> ・ <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">📖 操作文档</a> ・ <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">💻 源码仓库</a>
 
 </div>
 
@@ -59,8 +59,8 @@
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
 | 🔖 版本 | `v0.1.0` ・ 首批框架层源码开放 |
 | 📦 当前批次 | 39 个核心模块 + 4 个真机可跑脚本 + 1 个接入示例 |
-| 🌐 官网 | https://autobuddy.com.cn/ |
-| 🖥️ 在线体验 | https://daniu-ai.com/autobuddy/ |
+| 🌐 官网 | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
+| 🖥️ 在线体验 | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
 
 ### 🎯 它解决什么问题
@@ -95,17 +95,17 @@
 - 🛡️ **数据主权**：零留存是架构决定的硬约束，不是隐私政策里的承诺
 - 🔌 **低接入成本**：6 字段注册成子系统，一条 `POST /v1/tool/call` 即可被外部调用
 
-> 🖼️ **关于本文截图**：以下图片取自 AutoBuddy 操作文档与真实产品界面，**均为浅色主题实拍**，用于说明交互形态；界面内计数随版本变化，公开口径以[商业白皮书 V5.0](https://www.daniu-ai.com/autobuddy/whitepaper.html)为准。
+> 🖼️ **关于本文截图**：以下图片取自 AutoBuddy 操作文档与真实产品界面，**均为浅色主题实拍**，用于说明交互形态；界面内计数随版本变化，公开口径以<a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">商业白皮书 V5.0</a>为准。
 
 ### 🔗 相关链接
 
 | ・ 资源 | ・ 地址 |
 | --- | --- |
-| 🌐 **官网** | **https://autobuddy.com.cn/** |
-| 🖥️ **网页版真实体验** | **https://daniu-ai.com/autobuddy/** |
-| 📘 商业白皮书 V5.0 | https://www.daniu-ai.com/autobuddy/whitepaper.html |
-| 📖 操作文档 | https://daniu-ai.com/autobuddy/docs/ |
-| 💻 本仓库 | https://github.com/ai-autobuddy/autobuddy-framework |
+| 🌐 **官网** | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
+| 🖥️ **网页版真实体验** | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
+| 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
+| 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
+| 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
 
 ---
 
@@ -113,11 +113,12 @@
 
 🟢 框架能力　🔵 工作原理　🟠 核心优势　🟣 生态规模　🛡️ 数据安全　🖼️ 实拍截图
 
-△ [一、这是什么](#一这是什么) ・ [二、边界：开源框架，不开源子系统](#二边界开源框架不开源子系统) ・ [三、为什么需要框架](#三为什么需要框架)
-・ [四、工作原理：一句话到落地交付](#四工作原理一句话到落地交付) ・ [五、优势在哪里](#五优势在哪里)
-・ [六、快速开始](#六快速开始) ・ [七、仓库结构](#七仓库结构) ・ [八、实测参数](#八实测参数)
-・ [九、生态规模](#九生态规模) ・ [十、接入路径](#十接入路径) ・ [十一、典型剧本](#十一典型剧本)
-・ [十二、数据私有化与合规](#十二数据私有化与合规) ・ [十三、路线图](#十三路线图) ・ [十四、参与共建](#十四参与共建) ・ [十五、许可证与致谢](#十五许可证与致谢)
+| 📖 章节 | 📖 章节 | 📖 章节 | 📖 章节 |
+| --- | --- | --- | --- |
+| 📌 项目介绍 | 🧭 [一、这是什么](#一这是什么) | 🧱 [二、边界](#二边界开源框架不开源子系统) | 🏗️ [三、为什么需要框架](#三为什么需要框架) |
+| ⚙️ [四、工作原理](#四工作原理一句话到落地交付) | 🚀 [五、优势在哪里](#五优势在哪里) | ▶️ [六、快速开始](#六快速开始) | 📦 [七、仓库结构](#七仓库结构) |
+| 📊 [八、实测参数](#八实测参数) | 🌐 [九、生态规模](#九生态规模) | 🔌 [十、接入路径](#十接入路径) | 🎬 [十一、典型剧本](#十一典型剧本) |
+| 🛡️ [十二、数据私有化与合规](#十二数据私有化与合规) | 🗺️ [十三、路线图](#十三路线图) | 🤝 [十四、参与共建](#十四参与共建) | 📄 [十五、许可证与致谢](#十五许可证与致谢) |
 
 ---
 
@@ -699,8 +700,8 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 
 ## 十五、许可证与致谢
 
-△ **代码**：[Apache License 2.0](LICENSE) ｜ 商标与品牌资产不在授权范围内，见 `NOTICE`
-・ **第三方组件**：完整许可原文见 [`licenses/`](licenses/) 与 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)，其中 JSZip 保留完整许可全文
+△ **代码**：<a href="LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0</a> ｜ 商标与品牌资产不在授权范围内，见 `NOTICE`
+・ **第三方组件**：完整许可原文见 <a href="licenses/" target="_blank" rel="noopener noreferrer">`licenses/`</a> 与 <a href="THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener noreferrer">`THIRD-PARTY-NOTICES.md`</a>，其中 JSZip 保留完整许可全文
 ○ **致谢**：AutoBuddy 的技能来源于开源社区的优质项目。我们在其之上完成的是筛选、中文语境适配、跨技能工作流编排与合规护栏建设 —— 不做「搬运即宣称自研」的事，并保留原作者署名。
 
 ---
@@ -711,6 +712,6 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 
 AutoBuddy Framework ・ DaNiu AI Intelligent Technology ・ 2026
 
-[官网](https://autobuddy.com.cn/) ・ [商业白皮书](https://www.daniu-ai.com/autobuddy/whitepaper.html) ・ [操作文档](https://daniu-ai.com/autobuddy/docs/)
+<a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">官网</a> ・ <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">商业白皮书</a> ・ <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">操作文档</a>
 
 </div>
