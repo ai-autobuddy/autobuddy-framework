@@ -1,0 +1,30 @@
+# 统一按 LF 入库（本机 core.autocrlf=true，不钉住的话检出会变 CRLF，跨平台 PR 全是噪音 diff）
+* text=auto eol=lf
+
+# 二进制，别做行尾转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.pdf binary
+*.xlsx binary
+*.docx binary
+*.pptx binary
+*.exe binary
+*.dll binary
+*.so binary
+*.node binary
+
+# 语言统计时别把第三方打包件算成我们的代码
+*.min.js linguist-generated=true
+*.min.css linguist-generated=true
+*.bundle.js linguist-generated=true

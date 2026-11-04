@@ -1,0 +1,58 @@
+# ── 依赖与构建产物 ──────────────────────────────────────────────
+node_modules/
+dist/
+release/
+out/
+build/
+
+# ── 备份（本条决定仓库是 8 MB 还是 500 MB）────────────────────
+# 母本实测有 584 个备份 / 约 493 MB，是真源码的 65 倍。
+*.bak
+*.bak-*
+.bak*
+_bak/
+_bak*
+_bak-*
+_sync_bak/
+_rel_bak/
+*.orig
+*.rej
+
+# ── 内部的临时探针与脚本（不属于框架）────────────────────────
+_c[0-9]*.py
+_c[0-9]*.cjs
+_c[0-9]*.js
+_prescan.json
+_oss_map.json
+__pycache__/
+*.pyc
+*.log
+*.tmp
+
+# ── 不进开源范围的第三方包（老板 2026-11-04 拍板）──────────────
+# 内含 jQuery 1.11.3 / D3 3.5.10 / NVD3 1.8.1，会被安全扫描挑出来
+assets/vendor/pptxjs/
+**/vendor/pptxjs/
+
+# ── 密钥与凭证（一条都不许进）──────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.p8
+*.pfx
+id_rsa*
+id_ed25519*
+_grants_archive.jsonl
+*.keystore
+
+# ── 系统垃圾 ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

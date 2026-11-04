@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 DaNiu AI Intelligent Technology
+// AutoBuddy SQLite 会话存储（D9）
+// 用法：const store = new SessionStore(); store.save(sessionId, messages); store.load(sessionId);
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+let Database;
+try {
+  Database = require('better-sqlite3');
+} catch {
+  Database = null;
+}
+
+// v307 P9d：会话标签工具（JSON 存数组；SQLite 存逗号分隔字符串）。
+// 统一规范：最多 6 个标签，每个去空白后 ≤12 字。
+function _normTags(tags) {
+  return (Array.isArray(tags) ? tags : [])
+    .map(x => String(x || '').trim().slice(0, 12))
+    .filter(Boolean)
+    .slice(0, 6);
+}
+function _parseTags(v) {
+  if (Array.isArray(v)) return _normTags(v);
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return [];
+  return _normTags(s.split(','));
+}
+
+class SessionStore {
+  constructor(dbPath) {
+    this.dbPath = dbPath || path.join(__dirname, 'sessions.db');
+    this.db = null;
+    this.useSqlite = false;
+
+    if (Database) {
+      try {
+        this.db = new Database(this.dbPath);
+        this.db.exec(`
+          CREATE TABLE IF NOT EXISTS sessions (
+            id TEXT PRIMARY KEY,
+            created_at INTEGER DEFAULT (strftime('%s', 'now')),
+            updated_at INTEGER DEFAULT (strftime('%s', 'now')),
+            data TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at);
+        `);
+        // 2026-09-18 补列：title / pinned（幂等，老库自动升级）
+        // 此前 rename/pin 只写 jsonData，SQLite 模式下 list 不读 jsonData → 重命名/置顶"看似没生效"
+        try { this.db.exec(`ALTER TABLE sessions ADD COLUMN title TEXT DEFAULT ''`); } catch (_) {}
+        try { this.db.exec(`ALTER TABLE sessions ADD COLUMN pinned INTEGER DEFAULT 0`); } catch (_) {}
+        // v307 P9d 补列：收藏 / 标签（幂等，老库自动升级）
+        try { this.db.exec(`ALTER TABLE sessions ADD COLUMN starred INTEGER DEFAULT 0`); } catch (_) {}
+        try { this.db.exec(`ALTER TABLE sessions ADD COLUMN tags TEXT DEFAULT ''`); } catch (_) {}
+        this.useSqlite = true;
+        console.log(`[SessionStore] SQLite 模式: ${this.dbPath}`);
+      } catch (e) {
+        console.warn(`[SessionStore] SQLite 初始化失败: ${e.message}，fallback 到 JSON 文件`);
+        this.useSqlite = false;
+      }
+    } else {
+      console.log('[SessionStore] better-sqlite3 未安装，fallback 到 JSON 文件');
+    }
+
+    // JSON fallback
+    this.jsonPath = this.dbPath.replace(/\.db$/, '.json');
+    this.jsonData = this._loadJson();
+  }
+
+  _loadJson() {
+    try {
+      if (fs.existsSync(this.jsonPath)) {
+        return JSON.parse(fs.readFileSync(this.jsonPath, 'utf8'));
+      }
+    } catch {}
+    return {};
+  }
+
+  _saveJson() {
+    try {
+      fs.writeFileSync(this.jsonPath, JSON.stringify(this.jsonData, null, 2), 'utf8');
+    } catch (e) {
+      console.error(`[SessionStore] JSON 保存失败: ${e.message}`);
+    }
+  }
+
+  save(sessionId, messages) {
+    const data = JSON.stringify(messages);
+    const now = Math.floor(Date.now() / 1000);
+
+    if (this.useSqlite) {
+      try {
+        const stmt = this.db.prepare(`
+          INSERT INTO sessions (id, data, updated_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET data=?, updated_at=?
+        `);
+        stmt.run(sessionId, data, now, data, now);
+        return;
+      } catch (e) {
+        console.error(`[SessionStore] SQLite 保存失败: ${e.message}`);
+      }
+    }
+
+    this.jsonData[sessionId] = Object.assign({}, this.jsonData[sessionId] || {}, { data: messages, updated_at: now });
+    this._saveJson();
+  }
+
+  delete(sessionId) {
+    if (this.useSqlite) {
+      try { this.db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId); return; } catch (e) {}
+    }
+    if (this.jsonData[sessionId]) { delete this.jsonData[sessionId]; this._saveJson(); }
+  }
+
+  load(sessionId) {
+    if (this.useSqlite) {
+      try {
+        const row = this.db.prepare('SELECT data FROM sessions WHERE id = ?').get(sessionId);
+        if (row) return JSON.parse(row.data);
+      } catch (e) {
+        console.error(`[SessionStore] SQLite 读取失败: ${e.message}`);
+      }
+    }
+
+    const entry = this.jsonData[sessionId];
+    return entry ? entry.data : [];
+  }
+
+  list(limit = 20) {
+    if (this.useSqlite) {
+      try {
+        // 置顶优先，再按时间倒序；title/pinned 直接读列（2026-09-18 修复：此前漏读 title 导致重命名后界面无变化）
+        const rows = this.db.prepare('SELECT id, updated_at, data, title, pinned, starred, tags FROM sessions ORDER BY starred DESC, pinned DESC, updated_at DESC LIMIT ?').all(limit);
+        return rows.map(r => ({ id: r.id, updated_at: r.updated_at, title: r.title || '', pinned: !!r.pinned, starred: !!r.starred, tags: _parseTags(r.tags), preview: JSON.parse(r.data).slice(-1)[0]?.content?.slice(0, 60) || '' }));
+      } catch {}
+    }
+
+    const entries = Object.entries(this.jsonData)
+      .sort((a, b) => {
+        // v307 P9d：收藏优先 → 置顶优先 → 时间倒序
+        if ((b[1].starred ? 1 : 0) !== (a[1].starred ? 1 : 0)) return (b[1].starred ? 1 : 0) - (a[1].starred ? 1 : 0);
+        // 置顶优先，再按时间倒序
+        if ((b[1].pinned ? 1 : 0) !== (a[1].pinned ? 1 : 0)) return (b[1].pinned ? 1 : 0) - (a[1].pinned ? 1 : 0);
+        return (b[1].updated_at || 0) - (a[1].updated_at || 0);
+      })
+      .slice(0, limit);
+    return entries.map(([id, v]) => ({
+      id,
+      updated_at: v.updated_at,
+      pinned: !!v.pinned,
+      starred: !!v.starred,
+      tags: _parseTags(v.tags),
+      title: v.title || '',
+      preview: v.data?.slice(-1)[0]?.content?.slice(0, 60) || ''
+    }));
+  }
+
+  // ============ v397 全局搜索（P20-a）：标题 + 正文跨会话检索 ============
+  // 修复：/sessions/search 端点自 v175 起引用 store.search，但该方法从未实现 →
+  //       端点一直抛 TypeError（前端只能靠 localStorage 兜底）。此处补齐。
+  search(query, limit = 30) {
+    const q = String(query == null ? '' : query).trim();
+    if (!q) return [];
+    const ql = q.toLowerCase();
+    const out = [];
+    const snipOf = (text) => {
+      const s = String(text == null ? '' : text);
+      const i = s.toLowerCase().indexOf(ql);
+      if (i < 0) return '';
+      const a = Math.max(0, i - 40), b = Math.min(s.length, i + q.length + 80);
+      return (a > 0 ? '…' : '') + s.slice(a, b).replace(/\s+/g, ' ').trim() + (b < s.length ? '…' : '');
+    };
+    const take = (id, messages, title, updated_at) => {
+      const msgs = Array.isArray(messages) ? messages : [];
+      const hitTitle = title ? String(title).toLowerCase().includes(ql) : false;
+      let snippet = '';
+      for (const m of msgs) {
+        const c = String((m && m.content) || '');
+        if (c && c.toLowerCase().includes(ql)) { snippet = snipOf(c); break; }
+      }
+      if (!hitTitle && !snippet) return;
+      let t = title;
+      if (!t) {
+        const lastUser = [...msgs].reverse().find(m => m && m.role === 'user' && m.content);
+        t = lastUser ? String(lastUser.content) : (msgs[0] ? String(msgs[0].content || '') : '');
+      }
+      out.push({ id, title: String(t || '历史会话').slice(0, 40), snippet: snippet || String(t || '').slice(0, 80), updated_at: updated_at || 0 });
+    };
+    if (this.useSqlite) {
+      try {
+        const rows = this.db.prepare('SELECT id, data, title, updated_at FROM sessions ORDER BY updated_at DESC').all();
+        for (const r of rows) {
+          let msgs = []; try { msgs = JSON.parse(r.data); } catch (e) {}
+          take(r.id, msgs, r.title, r.updated_at);
+          if (out.length >= limit) break;
+        }
+        return out;
+      } catch (e) { console.error('[SessionStore] SQLite search 失败: ' + e.message); }
+    }
+    const entries = Object.entries(this.jsonData).sort((a, b) => (b[1].updated_at || 0) - (a[1].updated_at || 0));
+    for (const [id, v] of entries) {
+      take(id, v && v.data, v && v.title, v && v.updated_at);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  delete(sessionId) {
+    if (this.useSqlite) {
+      try {
+        this.db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
+        return;
+      } catch {}
+    }
+    delete this.jsonData[sessionId];
+    this._saveJson();
+  }
+
+  // ============ 记忆管理增强（D11）============
+
+  /** 置顶/取消置顶会话 */
+  pin(sessionId, pinned = true) {
+    if (this.useSqlite) {
+      // 2026-09-18 修复：SQLite 模式真正 UPDATE pinned 列（此前只写 jsonData → 置顶无效）
+      try {
+        const r = this.db.prepare('UPDATE sessions SET pinned = ? WHERE id = ?').run(pinned ? 1 : 0, sessionId);
+        if (r.changes > 0) return true;
+      } catch (e) { console.error(`[SessionStore] SQLite pin 失败: ${e.message}`); }
+    }
+    const entry = this.jsonData[sessionId];
+    if (entry) {
+      entry.pinned = !!pinned;
+      this._saveJson();
+      return true;
+    }
+    return false;
+  }
+
+  /** 重命名会话 */
+  rename(sessionId, title) {
+    const t = String(title).slice(0, 50);
+    if (this.useSqlite) {
+      // 2026-09-18 修复：SQLite 模式真正 UPDATE title 列（此前只写 jsonData → 界面无变化）
+      try {
+        const r = this.db.prepare('UPDATE sessions SET title = ? WHERE id = ?').run(t, sessionId);
+        if (r.changes > 0) return true;
+      } catch (e) { console.error(`[SessionStore] SQLite rename 失败: ${e.message}`); }
+    }
+    const entry = this.jsonData[sessionId];
+    if (entry) {
+      entry.title = t;
+      this._saveJson();
+      return true;
+    }
+    return false;
+  }
+
+  /** 收藏 / 取消收藏（v307 P9d） */
+  star(sessionId, starred = true) {
+    if (this.useSqlite) {
+      try {
+        const r = this.db.prepare('UPDATE sessions SET starred = ? WHERE id = ?').run(starred ? 1 : 0, sessionId);
+        if (r.changes > 0) return true;
+      } catch (e) { console.error(`[SessionStore] SQLite star 失败: ${e.message}`); }
+    }
+    const entry = this.jsonData[sessionId];
+    if (entry) { entry.starred = !!starred; this._saveJson(); return true; }
+    return false;
+  }
+
+  /** 设置会话标签（v307 P9d）：最多 6 个、每个 ≤12 字 */
+  setTags(sessionId, tags) {
+    const t = _normTags(tags);
+    if (this.useSqlite) {
+      try {
+        const r = this.db.prepare('UPDATE sessions SET tags = ? WHERE id = ?').run(t.join(','), sessionId);
+        if (r.changes > 0) return true;
+      } catch (e) { console.error(`[SessionStore] SQLite setTags 失败: ${e.message}`); }
+    }
+    const entry = this.jsonData[sessionId];
+    if (entry) { entry.tags = t; this._saveJson(); return true; }
+    return false;
+  }
+
+  /** 导出会话为 Markdown */
+  export(sessionId) {
+    const messages = this.load(sessionId);
+    if (!messages || messages.length === 0) return null;
+    // 2026-09-18：SQLite 模式从库里读 title（此前只读 jsonData → 导出走默认 id 标题）
+    let title = sessionId, updated_at = 0;
+    if (this.useSqlite) {
+      try {
+        const row = this.db.prepare('SELECT title, updated_at FROM sessions WHERE id = ?').get(sessionId);
+        if (row) { title = row.title || sessionId; updated_at = row.updated_at || 0; }
+      } catch {}
+    } else {
+      const entry = this.jsonData[sessionId];
+      title = entry?.title || sessionId; updated_at = entry?.updated_at || 0;
+    }
+    const date = new Date(updated_at * 1000).toLocaleString('zh-CN');
+    let md = `# ${title}\n\n> 导出时间：${date} · 共 ${messages.length} 条消息\n\n---\n\n`;
+    for (const msg of messages) {
+      const role = msg.role === 'user' ? '👤 用户' : '🤖 AutoBuddy';
+      md += `## ${role}\n\n${msg.content}\n\n---\n\n`;
+    }
+    return md;
+  }
+
+  close() {
+    if (this.db) {
+      try { this.db.close(); } catch {}
+    }
+  }
+}
+
+module.exports = { SessionStore };
