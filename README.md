@@ -9,14 +9,20 @@
 
 <div align="center">
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v0.1.0-185FA5?style=flat-square)](https://github.com/ai-autobuddy/autobuddy-framework)
-[![Node](https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![PRs](https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square)](https://github.com/ai-autobuddy/autobuddy-framework/pulls)
-[![Website](https://img.shields.io/badge/Website-autobuddy.com.cn-16A34A?style=flat-square)](https://autobuddy.com.cn/)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open-EA580C?style=flat-square)](https://daniu-ai.com/autobuddy/)
-[![Whitepaper](https://img.shields.io/badge/Whitepaper-V5.0-6D28D9?style=flat-square)](https://www.daniu-ai.com/autobuddy/whitepaper.html)
-[![Docs](https://img.shields.io/badge/Docs-Operation%20Guide-2563EB?style=flat-square)](https://daniu-ai.com/autobuddy/docs/)
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework"><img src="https://img.shields.io/badge/Version-v0.1.0-185FA5?style=flat-square" alt="Version" /></a>
+<a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework/pulls"><img src="https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square" alt="PRs welcome" /></a>
+<br/>
+<a href="https://autobuddy.com.cn/"><img src="https://img.shields.io/badge/Website-autobuddy.com.cn-16A34A?style=flat-square" alt="Website" /></a>
+<a href="https://daniu-ai.com/autobuddy/"><img src="https://img.shields.io/badge/Live%20Demo-Open-EA580C?style=flat-square" alt="Live Demo" /></a>
+<a href="https://www.daniu-ai.com/autobuddy/whitepaper.html"><img src="https://img.shields.io/badge/Whitepaper-V5.0-6D28D9?style=flat-square" alt="Whitepaper" /></a>
+<a href="https://daniu-ai.com/autobuddy/docs/"><img src="https://img.shields.io/badge/Docs-Operation%20Guide-2563EB?style=flat-square" alt="Docs" /></a>
+<br/>
+<a href="https://www.electronjs.org/"><img src="https://img.shields.io/badge/Electron-3%20Layers-47848F?style=flat-square" alt="Electron" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework#十接入路径"><img src="https://img.shields.io/badge/MCP-Ready-7C3AED?style=flat-square" alt="MCP Ready" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规"><img src="https://img.shields.io/badge/Local%20First-Yes-0F6E56?style=flat-square" alt="Local First" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规"><img src="https://img.shields.io/badge/Zero%20Retention-Yes-185FA5?style=flat-square" alt="Zero Retention" /></a>
 
 </div>
 
@@ -37,6 +43,11 @@
 这套框架服务的是 **「一人公司」（One-Person Company, OPC）**——由一个人（或极小团队）运营、借助 AI 与自动化完成全流程的商业主体。产品把一人公司所需能力组织成**六大 AI 部门**，配合 21 个子系统与顶级智能体生态，让「活儿是十个岗位的活儿，人只有一个」的创业者，也能拥有一支完整团队的生产力。
 
 > 🟢 **一句话**：框架负责让链路跑顺、成果收口；LLM 负责思考；智能体与子系统负责执行；你只负责给出目标和最后那一下拍板。
+
+![AutoBuddy 首页界面](docs/images/00-home.png)
+
+<p align="center"><sub>🖼️ 图 1　AutoBuddy 首页界面（浅色主题实拍）：六大部门一键切换，一句话下达目标</sub></p>
+
 
 ### 🧾 项目速览
 
@@ -64,7 +75,7 @@
 
 ![操作文档「对话与任务」实拍：一句话下达任务的三种方式](docs/images/01-chat-and-tasks.png)
 
-<p align="center"><sub>🖼️ 图 1　操作文档「对话与任务」界面（浅色主题实拍）：直接说 / 快捷标签 + 补充 / ＠ 与 / 指令，三种下达方式</sub></p>
+<p align="center"><sub>🖼️ 图 2　操作文档「对话与任务」界面（浅色主题实拍）：直接说 / 快捷标签 + 补充 / ＠ 与 / 指令，三种下达方式</sub></p>
 
 ### 👥 谁适合用
 
@@ -281,7 +292,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 前四个解决「公司怎么运转」，第五个解决「货怎么造出来」，第六个解决「货怎么卖出去」。
 ![六大部门 AI Team 实拍](docs/images/02-six-departments.png)
 
-<p align="center"><sub>🖼️ 图 2　六大部门以「AI 团队」形态就位：每个部门可独立指派、查看状态</sub></p>
+<p align="center"><sub>🖼️ 图 3　六大部门以「AI 团队」形态就位：每个部门可独立指派、查看状态</sub></p>
 
 
 | 链路 | 编排路径 | 解决什么问题 |
@@ -321,11 +332,11 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 一条自动化可以有多个步骤，按顺序执行、上一步结果作为下一步输入，单步失败可选择继续或中止，最多自动重试三次。这不是「定时提醒」，而是**一条能自己跑完的业务流水线**。
 ![自动化模板实拍](docs/images/03-automation-templates.png)
 
-<p align="center"><sub>🖼️ 图 3　自动化模板：定时 / 间隔 / 事件触发，按部门分类，一键启动</sub></p>
+<p align="center"><sub>🖼️ 图 4　自动化模板：定时 / 间隔 / 事件触发，按部门分类，一键启动</sub></p>
 
 ![工作流画布实拍](docs/images/04-workflow-canvas.png)
 
-<p align="center"><sub>🖼️ 图 4　可视化工作流画布：起始 → 条件 / 工具 / 模型节点 → 结束</sub></p>
+<p align="center"><sub>🖼️ 图 5　可视化工作流画布：起始 → 条件 / 工具 / 模型节点 → 结束</sub></p>
 
 
 ### 📊 4.7 执行透明：过程不再是黑箱
@@ -543,7 +554,7 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 | 学习成长 | 1 | 让一人公司持续进化 |
 ![21 个子系统实拍](docs/images/05-subsystems.png)
 
-<p align="center"><sub>🖼️ 图 5　子系统工作台：每个子系统都是一个「可随时上岗的商业岗位」</sub></p>
+<p align="center"><sub>🖼️ 图 6　子系统工作台：每个子系统都是一个「可随时上岗的商业岗位」</sub></p>
 
 
 ---
