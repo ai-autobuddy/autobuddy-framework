@@ -2,14 +2,14 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 'use strict';
 /*
- * skill-loader.js —— 技能加载器（P54 ／ C.282 ／ 第 ③ 闸「技能闸」的数据面）
+ * skill-loader.js —— 技能加载器（／ ／ 第 ③ 闸「技能闸」的数据面）
  * =====================================================================================
  * 定位（一句话）：
  *   它负责「把技能目录读成一张表」，回答一个问题 —— **技能 X 允许用哪些工具**。
  *   判定本身在 tool-policy.decide() 的第 ③ 闸里做，本模块**只出数据、不做裁决**。
  *
- * 为什么必须拆成两个模块（和 P52 的划界逻辑一致）：
- *   tool-policy.js 头部第 19 行明写「第 ③ 闸（技能闸，allowed-tools 前缀收窄）属 P54，
+ * 为什么必须拆成两个模块（和的划界逻辑一致）：
+ *   tool-policy.js 头部第 19 行明写「第 ③ 闸（技能闸，allowed-tools 前缀收窄）属，
  *   本模块预留 hook 但暂不实现」——本文件就是补那个 hook 的数据来源。
  *   分开的好处：① 解析 frontmatter 要读磁盘，扔进策略层会让「判一次调用」变成 IO 操作，
  *   策略层就不再是可纯函数单测的东西了；② 技能格式将来会变（Claude Code / 各家 SKILL.md
@@ -485,7 +485,7 @@ class SkillLoader {
     if (!nm) return null;
     const hit = this._map.get(nm);
     if (hit) return hit;
-    // C.293：目录名（slug）别名兜底 —— 技能文件里写的 name 与目录名常常不同。
+    // 目录名（slug）别名兜底 —— 技能文件里写的 name 与目录名常常不同。
     //   真实样本：vendor/autobuddy/bff/skills/libai/SKILL.md 的 frontmatter 是 `name: libai-skill`，
     //   而会话侧/前端侧一直按目录名 `libai` 叫它。只认 name 的话，调用方传 slug 进来
     //   会被 isAllowed() 判成「技能未找到 ⇒ 视为未激活、不收窄」—— 那是最坏的失效方式：

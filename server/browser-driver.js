@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 // ============================================================================
-// C.153（P1-④）：浏览器自动化驱动层 —— 零第三方依赖
+// （P1-④）：浏览器自动化驱动层 —— 零第三方依赖
 //
 // 【为什么自写而不装 playwright】
 //   客户机不许多装运行时（既有红线）。Chromium 系浏览器本身就带 CDP（调试协议），
@@ -34,7 +34,7 @@ const NAV_TIMEOUT_MS = 30000;            // 导航整体超时
 const MAX_READ_CHARS = 12000;            // 单次取正文上限
 
 // ---------- 一、浏览器可执行文件解析（全平台） ----------
-// C.154：旧版只有 6 条硬编码路径，客户装的是 360 / QQ / 搜狗 / Brave 就报「没找到浏览器」。
+// 旧版只有 6 条硬编码路径，客户装的是 360 / QQ / 搜狗 / Brave 就报「没找到浏览器」。
 //   现在的查找顺序：① 环境变量显式指定 ② 各家的常见安装路径
 //   ③ 注册表 StartMenuInternet（系统「默认应用」里的全部浏览器，国产壳最全）
 //   ④ 注册表 App Paths ⑤ PATH。
@@ -68,7 +68,7 @@ function _regQuery(args) {
   } catch (_) { return ''; }
 }
 
-// reg query 的输出是「HKEY_…键路径」+「缩进的 名字  REG_SZ  值」两种行，这里拆成 [{key,name,value}]
+// reg query 的输出是「HKEY_…键路径」+「缩进的名字  REG_SZ  值」两种行，这里拆成 [{key,name,value}]
 function _regRows(txt) {
   const rows = [];
   let key = '';
@@ -388,7 +388,7 @@ class BrowserSession {
       '--disable-gpu',
       '--no-sandbox',
       '--disable-dev-shm-usage',
-      // C.154：去掉自动化标记 —— 实测这一条能把 navigator.webdriver 从 true 变成 false
+      // 去掉自动化标记 —— 实测这一条能把 navigator.webdriver 从 true 变成 false
       '--disable-blink-features=AutomationControlled',
       '--window-size=1440,900',
       'about:blank',
@@ -459,11 +459,11 @@ class BrowserSession {
 
     await this.send('Page.enable');
     await this.send('Runtime.enable');
-    await this._deHeadless();      // C.154：把头显模式的 UA 痕迹抹掉（见方法注释）
+    await this._deHeadless();      // 把头显模式的 UA 痕迹抹掉（见方法注释）
     this.lastHit = Date.now();
   }
 
-  // C.154：headless 新版的 UA 里挂着一个 "HeadlessChrome/…"，不少网站据此直接拦人。
+  // headless 新版的 UA 里挂着一个 "HeadlessChrome/…"，不少网站据此直接拦人。
   //   这里不硬编码版本号 —— 取浏览器自报的真实 UA，只把 "HeadlessChrome" 换成 "Chrome"、
   //   抹掉独立的 "Headless" 词，版本号与平台串原样保留，改完和真人在用的 Chrome 一模一样。
   //   （实测比壳内浏览器还干净：壳内 UA 固定带 "Electron/43.4.1" 指纹。）

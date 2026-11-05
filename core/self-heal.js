@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// DaNiu-AI 壳 —— 卡死自愈（C.243 · 2026-11-02）
+// DaNiu-AI 壳 —— 卡死自愈
 //
-// 老板口径（2026-11-02 07:0x）：
-//   ① 壳卡死 / 子系统卡死 都要有自愈，卡死多久没恢复就自动重启；
-//   ② 重启前先弹 3 秒倒计时提示（老板原话「先弹3秒倒计时提示再重启」）；
-//   ③ 熔断：30 分钟内同一对象最多重启 2 次（老板原话原值）；
+// 设计要求（2026-11-02）：
+//   ① 壳卡死 / 子系统卡死都要有自愈，卡死多久没恢复就自动重启；
+//   ② 重启前先弹 3 秒倒计时提示（「先弹 3 秒倒计时提示再重启」）；
+//   ③ 熔断：30 分钟内同一对象最多重启 2 次（沿用原值）；
 //   ④ 重启后要能回现场，任务给「继续」按钮，客户点了才重跑（不自动重跑，防重复扣积分/重复推流）。
 //
 // 与既有能力的分工（不重复造轮子，也不互相打架）：
 //   - main.js  setupCrashRecovery：管**崩溃**（render-process-gone，进程没了）→ 1s 重载 ×3 次；
 //   - subsystem-host.js          ：管**崩溃**（webview/View 的 render-process-gone）→ 1.2s 重载 + 10min 熔断；
-//   - 本文件                     ：只管**卡死**（进程还在、但主线程不动了）→ 三级阶梯 + 30min/2次 熔断 + 回现场。
+//   - 本文件：只管**卡死**（进程还在、但主线程不动了）→ 三级阶梯 + 30min/2次熔断 + 回现场。
 //   三套互不接管对方的信号源，所以不会出现「两条路同时重载」的抖动。
 //
 // 为什么卡死判定要「双确认」（这是本模块最核心的一个决定，别改）：
@@ -36,9 +36,9 @@ const BEAT_TIMEOUT = 12000;     // 心跳超过这么久没来 → 疑似卡死�
 const PROBE_TIMEOUT = 5000;     // 探针超时 → 确认卡死（第二关）
 const LEVEL1_WAIT = 15000;      // 第 1 级（重载）观察窗
 const LEVEL2_WAIT = 15000;      // 第 2 级（销毁重建）观察窗
-const COUNTDOWN_SEC = 3;        // 重启前倒计时（老板指定 3 秒）
+const COUNTDOWN_SEC = 3;        // 重启前倒计时（3 秒）
 const FUSE_WINDOW = 30 * 60 * 1000; // 熔断窗口 30 分钟
-const FUSE_MAX = 2;             // 窗口内最多【重启壳】2 次（老板指定）
+const FUSE_MAX = 2;             // 窗口内最多【重启壳】2 次
 const LADDER_MAX = FUSE_MAX + 3; // 阶梯轮次兜底 5 轮：只为防「每 30 秒救一次救到天荒地老」的死循环，
                                  //   不是业务熔断 —— 普通重载/强杀不能被它挡住（见 _ladder 里的两本账说明）
 
@@ -256,7 +256,7 @@ function _showCountdown(title, detail, onDone) {
 }
 
 // ---------- 独立提示条小窗（回现场「继续」/ 熔断通知） ----------
-// 为什么不能把提示条画在页面 DOM 里（2026-11-02 老板真机发现「出现了但被页面挡住、顶部露一半」）：
+// 为什么不能把提示条画在页面 DOM 里（2026-11-02 真机发现「出现了但被页面挡住、顶部露一半」）：
 //   壳里的内容区有三种宿主，后两种都是**独立原生层**，恒定盖在所有 HTML 之上，CSS z-index 再高也没用：
 //     ① iframe（welcome）      —— 真 DOM，画在页面里能看见；
 //     ② <webview>（usv/udl…）  —— guest 视图是原生层，HTML 浮层盖不住；
@@ -273,7 +273,7 @@ function _barBounds() {
   try { cb = win.getContentBounds(); } catch (_) { cb = null; }
   if (!cb) { try { cb = win.getBounds(); } catch (_) { return null; } }
   if (!cb) return null;
-  // 🔴 2026-11-02（C.247）这里原来写 44，错在「以为内容区从顶栏顶边算起」。
+  // 🔴 2026-11-02这里原来写 44，错在「以为内容区从顶栏顶边算起」。
   //   实际主壳内容区从**窗口内容区顶端**算起，上面还压着两层：32px 系统菜单栏 + 44px 业务顶栏，
   //   业务顶栏（带子系统 tab 那一行）的底边在内容区坐标里是 76，不是 44。
   //   写 44 的后果：提示条顶在 44，正好盖住顶栏下半截（和超级员工广场视图越界是同一个错）。
@@ -309,7 +309,7 @@ function showNotice(o) {
   if (!BrowserWindow) return { ok: false, msg: 'no BrowserWindow' };
 
   _closeNotice();
-  // 兜底也用 76（32 菜单栏 + 44 顶栏）：拿不到窗口 bounds 时至少别压在顶栏上（C.247）
+  // 兜底也用 76（32 菜单栏 + 44 顶栏）：拿不到窗口 bounds 时至少别压在顶栏上
   const b = _barBounds() || { x: 0, y: 76, width: 900, height: BAR_H };
 
   // 安全边界说明：这里用 nodeIntegration 只是因为要收按钮点击（内容是我们自己拼的 data: URL，
@@ -429,7 +429,7 @@ async function _ladder(wc, key) {
 
   // 计数分两本账（2026-11-02 真机后修）：
   //   ① 阶梯账（本对象 30 分钟内跑了几轮自愈）—— 只作日志文字 + 防死循环兜底，**不挡重载**；
-  //   ② 重启账（只数「重启壳」）—— 老板口径「30 分钟内同一对象最多重启 2 次」管的是这一本。
+  //   ② 重启账（只数「重启壳」）—— 「30 分钟内同一对象最多重启 2 次」管的是这一本。
   //   早前两本混成一本，后果是第 3 次卡死时连一次普通重载都被熔断挡掉：明明能救回来却直接不管客户了。
   const attempts = _recordHeal(_kLadder(key));
   if (attempts > LADDER_MAX) {
@@ -476,7 +476,7 @@ async function _ladder(wc, key) {
     _say('WARN', `${label} 销毁重建也未救回`);
   }
 
-  // 第 3 级：重启壳（子系统两级没救回也走这里 —— 老板口径「自动重启壳和子系统」）
+  // 第 3 级：重启壳（子系统两级没救回也走这里 —— 「自动重启壳和子系统」）
   _escalateToShellRestart(
     isShell ? '主窗口卡死，两级恢复无效' : ('子系统 ' + label + ' 卡死，两级恢复无效'),
     isShell
@@ -778,7 +778,7 @@ function initSelfHeal(opts) {
     // 提示条：由主进程开独立小窗（DOM 浮层盖不住 webview / WebContentsView，见 _barBounds 注释）
     ipcMain.handle('heal:notice', (_e, o) => { try { return showNotice(o || {}); } catch (e) { return { ok: false, msg: e.message }; } });
     ipcMain.handle('heal:notice-close', () => { _closeNotice(); return { ok: true }; });
-    // 提示条按钮：客户点了才动手（老板口径「给继续按钮，客户点了才重跑」）
+    // 提示条按钮：客户点了才动手（「给继续按钮，客户点了才重跑」）
     ipcMain.on('heal:bar-action', (_e, action) => {
       const a = String(action || '');
       const ctx = _barCtx || { pageId: '', kind: '' };
@@ -788,7 +788,7 @@ function initSelfHeal(opts) {
       if (a === 'close') return;
       if (a === 'go') {
         // 「继续」＝把客户原来那个子系统页面重新挂载一次，让后端在跑的任务重新接上前端
-        //   不自动重跑任何产生费用的动作（不重复扣积分、不重复推流）—— 这条是老板明确要求。
+        //   不自动重跑任何产生费用的动作（不重复扣积分、不重复推流）—— 这条是约定：明确要求。
         if (ctx.pageId) { _restorePage(ctx.pageId); }
         else { try { if (wc) wc.reload(); } catch (_) {} }
         return;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 // ============================================================================
-// C.278（批二②）：壳内浏览引擎 —— 让「AI 操作的页」和「客户看的页」是同一页
-// C.281（批二续①）：语义定位 + 截图理解 —— 让 AI 不用猜 CSS，也看得懂自己截的图
+// 壳内浏览引擎 —— 让「AI 操作的页」和「客户看的页」是同一页
+// 语义定位 + 截图理解 —— 让 AI 不用猜 CSS，也看得懂自己截的图
 //
 // 【为什么要有这个文件】
 //   改造前是**两套浏览器**：
@@ -13,7 +13,7 @@
 //   本模块把 AI 的手伸进**壳里那个真实视图**：同一个 WebContents、同一份 cookie、同一块屏幕。
 //
 // 【怎么做到不改 main.js】
-//   main.js 是保护项、且同时间段有别的会话在改它（C.277 审批闸遗留）。
+//   main.js 属于核心文件、改动面大，本模块一行都不改它。
 //   本模块由 subsystem-host.js（main.js 早已 require 并 init）在末尾**自举**：
 //   依赖只有三样，全部由宿主注入 ——
 //     getView(id)      拿到某个已登记宿主的 WebContentsView（用来操作「客户当前页」）
@@ -21,7 +21,7 @@
 //     ensureView/show  自建「AI 浏览页」时复用既有生命周期管理（单实例/崩溃自愈/弹窗护栏）
 //   故 main.js 一行都不动，回滚＝删本文件 ＋ 还原 subsystem-host.js。
 //
-// 【两条目标线（老板 2026-11-03 拍板：优先客户当前页）】
+// 【两条目标线（约定：优先客户当前页）】
 //   target='current'（默认）→ 客户眼前那个可见子系统页，真·同一页、登录态 100% 共用
 //                        ↓ 没有可见的子系统页时
 //   target='new'          → 自建一个可见的 AI 浏览页（客户也能看着它动）
@@ -176,14 +176,14 @@ function layout() {
   } catch (_) {}
 }
 
-// ---------------------------------------------------------------- 截图体检（C.281）
+// ---------------------------------------------------------------- 截图体检
 //
 // 【为什么需要】模型看不见图（或看得不清）时，最容易出的错是「把白屏当成了内容」。
 //   这里直接从 PNG 的像素里算出三件事，全部是**可核验的数字**，不靠猜：
 //     inkRatio  画面里非白像素占比 —— 低于 0.3% 基本就是白屏
 //     meanLum   平均亮度 —— 低于 18 基本就是全黑（渲染失败）
 //     overlay   页面里有没有遮罩弹窗（由页面脚本 JS_LAYOUT 给）
-//   阈值按真机实测定：内容页 2.8%、纯白页 0.0%（C.281 真机 36/36）。取 0.3% 留足稀疏页面的余量。
+//   阈值按真机实测定：内容页 2.8%、纯白页 0.0%（真机 36/36）。取 0.3% 留足稀疏页面的余量。
 //   nativeImage.toBitmap() 给的是 BGRA 原始位图，采样步进取点，1600×900 约 9 万点，几毫秒。
 const BLANK_INK = 0.003;
 function probeBitmap(img) {
@@ -253,7 +253,7 @@ const JS_SNAPSHOT = [
   '})()',
 ].join('\n');
 
-// C.281：按「人话」找元素 —— 页面上那个写着「登录」的按钮，不需要模型去猜它的 CSS 类名。
+// 按「人话」找元素 —— 页面上那个写着「登录」的按钮，不需要模型去猜它的 CSS 类名。
 // 命中来源按可信度排序：可见文字 ＝ 输入值 ＝ aria-label ＝ placeholder ＝ title ＝ alt。
 // 打分：完全相等 4 ＞ 开头相同 3 ＞ 包含 2，再按文字长度微调（越短越可能就是那个按钮本身）。
 const JS_PICK_FN = [
@@ -340,7 +340,7 @@ const JS_TYPE = [
   '})',
 ].join('\n');
 
-// C.281 语义查找：给模型一支「按人话找」的手电筒。
+// 语义查找：给模型一支「按人话找」的手电筒。
 // 找到的元素当场打上 data-dnref（编号从页面现有最大值往后接，不冲掉 snapshot 给的号），
 // 模型下一步就能 action=click ref=<编号> —— 不用知道任何 CSS。
 const JS_FIND = [
@@ -399,7 +399,7 @@ const JS_FIND = [
   '})',
 ].join('\n');
 
-// C.281 截图理解的地面真值：此刻视口里有哪些带编号的元素、各自在哪（像素坐标）、有没有弹窗挡着。
+// 截图理解的地面真值：此刻视口里有哪些带编号的元素、各自在哪（像素坐标）、有没有弹窗挡着。
 // 模型看不见图时，靠这份清单也能说清「截图里有什么、点哪儿」。
 const JS_LAYOUT = [
   '(function(){',
@@ -525,7 +525,7 @@ async function actClick(a) {
   await mark(r.wc);
   let before = '';
   try { before = r.wc.getURL(); } catch (_) {}
-  // C.281：ref → selector → text（按人话找）。三个都没给就明说缺什么，别瞎点。
+  // ref → selector → text（按人话找）。三个都没给就明说缺什么，别瞎点。
   const q = String(a.text == null ? '' : a.text);
   if (a.ref == null && !String(a.selector || '').trim() && !q.trim()) {
     return err('E_ARG', '点哪个？给我 ref（页面结构里的编号）、selector（CSS）或 text（元素上的文字）之一');
@@ -555,7 +555,7 @@ async function actType(a) {
   const r = resolveTarget(a.target || 'current');
   if (!r.wc) return err('E_NO_PAGE', '当前没有可填的网页');
   await mark(r.wc);
-  // C.281：type 的定位可以按「这个框叫什么」来 —— field 是框的标签/占位符，text 是要填的内容。
+  // type 的定位可以按「这个框叫什么」来 —— field 是框的标签/占位符，text 是要填的内容。
   const q = String(a.field == null ? '' : a.field);
   if (a.ref == null && !String(a.selector || '').trim() && !q.trim()) {
     return err('E_ARG', '填哪个框？给我 ref、selector，或 field（输入框的提示文字/标签）之一');
@@ -577,7 +577,7 @@ async function actType(a) {
   }
 }
 
-// C.281：语义查找 —— 按文字/角色找元素，当场发编号给模型，下一步按编号点
+// 语义查找 —— 按文字/角色找元素，当场发编号给模型，下一步按编号点
 async function actFind(a) {
   const r = resolveTarget(a.target || 'current');
   if (!r.wc) return err('E_NO_PAGE', '当前没有可找的网页');
@@ -683,7 +683,7 @@ async function actShot(a) {
   try {
     const img = await r.wc.capturePage();
     if (!img || img.isEmpty()) return err('E_SHOT', '截出来是空白（页面可能还在加载）');
-    // C.281：截图不等于是「看见了」—— 顺手把画面体检和元素坐标一起带回去
+    // 截图不等于是「看见了」—— 顺手把画面体检和元素坐标一起带回去
     const probe = probeBitmap(img);
     let lay = null;
     try { lay = await r.wc.executeJavaScript(JS_LAYOUT, true); } catch (_) { lay = null; }

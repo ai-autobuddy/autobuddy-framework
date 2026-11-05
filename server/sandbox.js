@@ -2,7 +2,7 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 'use strict';
 /**
- * sandbox.js —— 逐路径沙箱：任务级快照 + 整体回滚（C.150）
+ * sandbox.js —— 逐路径沙箱：任务级快照 + 整体回滚
  *
  * 解决的问题（改前实测）：
  *   local-tools.js 只有「单文件覆盖前 .bak-<时间戳>」——AI 一轮任务改了 5 个文件、
@@ -250,7 +250,7 @@ class SandboxHub {
     }
   }
 
-  // ---------- 目录快照（exec_command / 技能脚本 这类「不知道会改哪个文件」的路径） ----------
+  // ---------- 目录快照（exec_command / 技能脚本这类「不知道会改哪个文件」的路径） ----------
   async snapshotTree(root, opts) {
     try {
       const ctx = this.current();

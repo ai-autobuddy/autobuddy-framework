@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// AutoBuddy MCP 授权（C.251 · P25 二档 · 2026-11-02）
+// AutoBuddy MCP 授权（· P25 二档 · 2026-11-02）
 // ─────────────────────────────────────────────────────────────────────────────
 // 要解决的问题：
 //   客户填了一个真 MCP 端点后，端点回 401 —— 旧代码直接把「MCP HTTP 401」当普通错误吐给客户，
@@ -41,7 +41,7 @@ const HTTP_TIMEOUT_MS = 15000;             // 元数据/注册/换票这类请�
 const STATE_TTL_MS = 6 * 60 * 1000;        // 授权态在内存里留 6 分钟（含 5 分钟等待 + 1 分钟收尾）
 const CLIENT_NAME = 'AutoBuddy';
 
-// C.256（P25 二期）：本机回环端口固定在这一段里挑。
+// （P25 二期）：本机回环端口固定在这一段里挑。
 //   为什么必须固定：注册时登记的 redirect_uri 是逐字比对的，端口一变就得重新注册。
 //   为什么是这一段：17321 起，避开了常用端口，也不在系统临时端口段里（不跟别的程序抢）。
 const LOOPBACK_PORT_BASE = 17321;
@@ -166,7 +166,7 @@ class TokenStore {
       const plain = blob ? this._decrypt(blob) : null;
       if (!plain || typeof plain !== 'object') return { version: 1, servers: {}, clients: {} };
       if (!plain.servers || typeof plain.servers !== 'object') plain.servers = {};
-      // C.256：clients 区存「已经跟某家授权服务器注册过的身份」。
+      // clients 区存「已经跟某家授权服务器注册过的身份」。
       //   为什么值得单独存：RFC 7591 注册出来的 client_id 是永久的，但登记的 redirect_uri
       //   是逐字比对的 —— 只要回调端口不变，这一个身份就能一直用，客户不会再被拉去同意页。
       if (!plain.clients || typeof plain.clients !== 'object') plain.clients = {};
@@ -212,7 +212,7 @@ class TokenStore {
     return Object.keys(all.servers).map((k) => {
       const e = all.servers[k] || {};
       const exp = Number(e.expiresAt) || 0;
-      // C.256：把「还有多久过期」「是不是要重新同意」直接报给界面 ——
+      // 把「还有多久过期」「是不是要重新同意」直接报给界面 ——
       //   客户不该因为令牌悄悄过期而只看到一句「连接失败」。
       const leftMs = exp ? (exp - now) : 0;
       return {
@@ -232,7 +232,7 @@ class TokenStore {
     });
   }
 
-  // ---------- C.256：已注册的客户端身份（按授权服务器地址索引）----------
+  // ---------- 已注册的客户端身份（按授权服务器地址索引）----------
   // 一个授权服务器只注册一次；之后所有端点共用这个身份，客户不再被反复拉去同意页。
   getClient(asUrl) {
     const k = String(asUrl || '').trim();
@@ -270,7 +270,7 @@ class TokenStore {
   }
 }
 
-// ---------- C.256：回调端口挑选 ----------
+// ---------- 回调端口挑选 ----------
 // 为什么要费这个劲而不是每次让系统随便给一个端口：
 //   授权服务商登记的 redirect_uri 是**逐字比对**的（含端口）。端口一变，上一次注册的身份
 //   立刻作废，只能重新注册 —— 客户就会被重新拉去同意页，而且服务商那边堆一地垃圾客户端。
@@ -314,13 +314,13 @@ function startLoopback(opts) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let onCode = null;
-    // C.256（P25 二期）：允许指定端口。指定端口是「复用上次注册」的前提 ——
+    // （P25 二期）：允许指定端口。指定端口是「复用上次注册」的前提 ——
     //   RFC 7591 注册时登记的 redirect_uri 是逐字比对的，端口一变就必须重新注册，
     //   反复注册会在服务商那边堆出一堆垃圾客户端，有的服务商还会限流。
     const wantedPort = Number(o.port) || 0;
     let fellBack = false;
 
-    // C.256 修的真实缺陷：server.close() 只停止「接受新连接」，已经建立的 keep-alive
+    // 修的真实缺陷：server.close() 只停止「接受新连接」，已经建立的 keep-alive
     //   连接还会留着。由于我们把回调端口固定了下来，下一次授权复用同一端口时，
     //   客户端很可能把请求塞进那条仍属「上一次」的连接 ⇒ 被上一轮的 state 校验挡住。
     //   表现就是「第一次授权好好的，第二次一直等你同意」。必须连连接一起断。
@@ -389,7 +389,7 @@ function startLoopback(opts) {
 
     server.on('error', (e) => {
       if (settled) return;
-      // C.256：指定端口起不来（多半被别的程序占了）⇒ 立刻退回系统随机端口。
+      // 指定端口起不来（多半被别的程序占了）⇒ 立刻退回系统随机端口。
       //   端口被占是客户机器上的家务事，不该让他卡在这里 —— 回退后只是这次要重新注册。
       if (wantedPort && !fellBack) {
         fellBack = true;
@@ -628,7 +628,7 @@ class McpAuthManager {
     }
 
     // ⑤ 拼授权地址
-    // C.256：同一家授权服务器下的多个端点，可以在一次授权里一并申请（RFC 8707 允许多个 resource）。
+    // 同一家授权服务器下的多个端点，可以在一次授权里一并申请（RFC 8707 允许多个 resource）。
     //   这样客户点一次同意，几个工具一起就绪，不用一个个点。
     //   安全兜底：万一服务商只认第一个 resource，其余那几条在真用的时候会 401 ——
     //   那时会被标成「需要授权」，界面上照样给一键授权按钮，不会闷声出错。
@@ -735,7 +735,7 @@ class McpAuthManager {
       authorizeUrl: authorizeUrl,
       redirectUri: loop.redirectUri,
       expiresInSec: Math.round(AUTH_TIMEOUT_MS / 1000),
-      // C.256：把「这次是不是复用老身份」如实报出来 ——
+      // 把「这次是不是复用老身份」如实报出来 ——
       //   复用了说明客户不用再点同意；没复用说明是第一次（或端口变了）。
       auth: {
         clientReused: clientReused,
@@ -807,7 +807,7 @@ class McpAuthManager {
   async authHeaders(serverId) {
     const ent = this.store.get(serverId);
     if (!ent || !ent.accessToken) return null;
-    // C.256：已经判定「必须重新同意」的，就别再揣着死令牌去撞墙了 ——
+    // 已经判定「必须重新同意」的，就别再揣着死令牌去撞墙了 ——
     //   直接不给头，让上层按 401 走「需要授权」那条路，界面上会出现一键授权按钮。
     if (ent.reauthRequired) return null;
     let token = ent.accessToken;
@@ -839,7 +839,7 @@ class McpAuthManager {
             }));
             this.log('授权令牌已刷新 ' + serverId);
           } else {
-            // C.256：分清两种失败 ——
+            // 分清两种失败 ——
             //   ▪ 服务商明确说这枚 refresh token 不能用了（invalid_grant 等）⇒ 真死了，要重新同意
             //   ▪ 其余（网络抖、5xx、限流）⇒ 只是这次没刷上，沿用旧令牌再试一次，别吓客户
             const code = String((r.json && r.json.error) || '').toLowerCase();
@@ -863,7 +863,7 @@ class McpAuthManager {
     return { Authorization: (ent.tokenType || 'Bearer') + ' ' + token };
   }
 
-  // C.256：把某个端点标成「需要重新同意」。hub 在实际请求吃到 401 时调用，
+  // 把某个端点标成「需要重新同意」。hub 在实际请求吃到 401 时调用，
   //   这样界面能明确显示「授权过期了，点一下」，而不是一句含糊的连接失败。
   markReauth(serverId, reason) {
     const sid = String(serverId || '').trim();
@@ -878,7 +878,7 @@ class McpAuthManager {
     return { ok: true };
   }
 
-  // C.256：装端点之前先问一句「这个端要不要授权」。
+  // 装端点之前先问一句「这个端要不要授权」。
   //   只探不发：一个 initialize 请求，401 就说明要授权，并且能顺手把 WWW-Authenticate 拿回来。
   async preflight(serverUrl) {
     const u = String(serverUrl || '').trim();
@@ -915,7 +915,7 @@ class McpAuthManager {
 
   list() { return this.store.list(); }
 
-  // C.256：把「已注册的身份」也报给界面 —— 客户换机器/清缓存时能看懂为什么又要同意一次
+  // 把「已注册的身份」也报给界面 —— 客户换机器/清缓存时能看懂为什么又要同意一次
   listClients() { return this.store.listClients(); }
 
   // 单个端点的授权健康度（前端卡片角标用）

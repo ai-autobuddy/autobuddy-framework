@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// usv-preload.js —— 短视频子系统专用 preload（C.183 P1）
+// usv-preload.js —— 短视频子系统专用 preload（P1）
 //
 // 为什么需要单独一个：
 //   子系统在壳内是 <webview partition="persist:sub-usv">，独立分区拿不到全局 preload

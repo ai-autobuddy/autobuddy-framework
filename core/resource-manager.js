@@ -99,7 +99,7 @@ function initResourceManager(log) {
       registry.set(hit, { wc, crashes: registry.get(hit)?.crashes || [] });
       _log('INFO', `[RM] 子系统 webview 已挂载: ${hit} (pid=${wc.getOSProcessId ? wc.getOSProcessId() : '?'})`);
 
-      // 【C.197-b】超级直播 webview 一挂上就预热引擎侧车（不阻塞界面）。
+      // 【-b】超级直播 webview 一挂上就预热引擎侧车（不阻塞界面）。
       //   为什么补在这里：子系统实际是 <webview> 挂载路径进来的（本文件），
       //   main.js 的 openSubsystem 在这条链路上不执行 ⇒ 原来放在那儿的预热根本没跑，
       //   客户点「登录」时引擎还没 listen 5056 ⇒ 报「get_token — Failed to fetch」。
@@ -108,10 +108,10 @@ function initResourceManager(log) {
         try {
           const udlBridge = require('./udl-bridge');
           Promise.resolve(udlBridge.start({})).then((r) => {
-            if (r && r.ok) _log('INFO', `[C.197-b] 超级直播引擎预热就绪 port=${r.port}${r.already ? '（复用）' : ''}`);
-            else _log('WARN', `[C.197-b] 引擎预热失败: ${(r && r.msg) || 'unknown'}`);
-          }).catch((e) => _log('WARN', `[C.197-b] 引擎预热异常: ${e.message}`));
-        } catch (e) { _log('WARN', `[C.197-b] 引擎预热调用失败: ${e.message}`); }
+            if (r && r.ok) _log('INFO', `超级直播引擎预热就绪 port=${r.port}${r.already ? '（复用）' : ''}`);
+            else _log('WARN', `引擎预热失败: ${(r && r.msg) || 'unknown'}`);
+          }).catch((e) => _log('WARN', `引擎预热异常: ${e.message}`));
+        } catch (e) { _log('WARN', `引擎预热调用失败: ${e.message}`); }
       }
 
       // 根因侦测：把 guest 生命周期关键事件写进主进程日志（不依赖 stdout，落盘可靠）。

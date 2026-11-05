@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('udlAPI', {
   status: () => ipcRenderer.invoke('udl:bridge-status'),
   // 本次会话的随机令牌（仅内存，不落盘）
   getToken: () => ipcRenderer.invoke('udl:bridge-token'),
-  // 【C.038R 2026-11-02】壳内一号通登录态（只读）
+  // 【R 2026-11-02】壳内一号通登录态（只读）
   getYhtToken: () => ipcRenderer.invoke('yht:token'),
   // 本机原生「选文件 / 选目录」对话框（2026-11-01 新增）
   // 契约与 pywebview 的 select_file 一致：{status:'success', file_path} / {status:'cancel'}

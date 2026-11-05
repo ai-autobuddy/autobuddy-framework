@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// AutoBuddy MCP 中枢（C.149 · P0-1）
+// AutoBuddy MCP 中枢（· P0-1）
 // 职责：把 mcp-protocol 的「真协议连接」接进 BFF 现有工具生命周期的唯一胶水层。
 //   ① 读配置 ~/.autobuddy/mcp-servers.json（客户自助添加/停用，无需改代码）
 //   ② 并发连接已启用服务端 → initialize → tools/list → 注册进 TOOLS
@@ -24,7 +24,7 @@ const MCP_MAX_SERVERS = 24;        // 同时启用的服务端上限（防客户
 const MCP_MAX_TOOLS_TOTAL = 120;   // MCP 工具总量上限（防工具面膨胀把上下文吃光）
 
 // 预置模板：只给「怎么填」的样板，不预置任何需要联网下载的东西
-// 【C.308 2026-10-31】两个字段专门给「手机端一键安装」用，桌面端 UI 不用它们：
+// 两个字段专门给「手机端一键安装」用，桌面端 UI 不用它们：
 //   needsInput:true  → 模板里还有 <绝对目录>/<url>/<路径> 之类占位，**只有电脑端知道该填什么**，
 //                      手机端只能展示、不能一键装（装了也是错的，等于骗客户）。
 //   needsInput:false → 参数完全确定（`npx -y <包名>` 零参数），手机点一下就能在本机装起来。
@@ -72,8 +72,8 @@ const MCP_PRESETS = [
     needsInput: true,
     transport: { type: 'stdio', command: 'node', args: ['/绝对路径/your-mcp-server.js'] },
   },
-  // ── C.212（P0-A 一期）：补「零下载」的远程端点型 ────────────────────────────
-  //   老板 2026-10-31 裁定：**先只做 HTTP 型与零依赖型，stdio 型一律不新增**
+  // ── （P0-A 一期）：补「零下载」的远程端点型 ────────────────────────────
+  //   约定：**先只做 HTTP 型与零依赖型，stdio 型一律不新增**
   //   （stdio 依赖 npx 首次拉包＝往客户磁盘装东西，未经客户明确同意不做）。
   //   下面这条不指向任何具体厂商 —— 各厂商的 MCP 端点地址我们没实测过，
   //   宁缺勿编：URL 留占位由客户填自己的，我们只负责把链路接上并如实报连没连上。
@@ -102,11 +102,11 @@ class McpHub {
     this.failures = new Map();     // serverId -> { id, name, status, error, at }
     this.toolIndex = new Map();    // fullToolName -> { serverId, remoteName, risky, transport, title }
     this.deps = null;
-    this.auth = null;              // C.251：McpAuthManager（授权凭证），由 index.js 注入
+    this.auth = null;              // McpAuthManager（授权凭证），由 index.js 注入
     this.state = { booted: false, booting: false, lastBootAt: 0, lastError: '', registeredTools: 0 };
   }
 
-  // C.251（P25 二档）：把授权管理器挂上来。
+  // （P25 二档）：把授权管理器挂上来。
   //   挂了之后 http 型服务端每次请求都会现取一份有效令牌；没挂则退回「只用配置里写死的 headers」。
   attachAuth(authManager) {
     this.auth = authManager || null;
@@ -188,7 +188,7 @@ class McpHub {
     if (!sid) { this.log('服务端 id 非法，跳过:', cfg && cfg.id); return null; }
     if (this.conns.size >= MCP_MAX_SERVERS) { this.log('服务端已达上限，跳过:', sid); return null; }
     const connCfg = Object.assign({}, cfg, { id: sid });
-    // C.251：http 型在每次请求时现取令牌（令牌会过期，不能在建连时拷死）
+    // http 型在每次请求时现取令牌（令牌会过期，不能在建连时拷死）
     const kind = String(((cfg.transport && cfg.transport.type) || (cfg.url ? 'http' : (cfg.command ? 'stdio' : '')))).toLowerCase();
     if (this.auth && kind !== 'stdio') {
       const authMgr = this.auth;
@@ -327,7 +327,7 @@ class McpHub {
     try {
       return await conn.callTool(ent.remoteName, args);
     } catch (e) {
-      // C.256：调用时才发现授权没了（服务商作废了令牌）——
+      // 调用时才发现授权没了（服务商作废了令牌）——
       //   把这条端点标成「要重新同意」，界面才会亮出一键授权，而不是让客户盯着失败发懵。
       if (e && e.code === 'MCP_AUTH_REQUIRED') {
         if (this.auth && typeof this.auth.markReauth === 'function') {
@@ -376,7 +376,7 @@ class McpHub {
   }
 
   // ---------- 重载 / 增删 ----------
-  // C.251：授权完成后**只重连这一个**，不动其它已连好的服务端
+  // 授权完成后**只重连这一个**，不动其它已连好的服务端
   //   （整表 reload 会把别人的长连接也掐掉再重建，客户正用着的工具会短暂不可用）
   async reconnectOne(serverId) {
     const sid = sanitizeServerId(serverId);
@@ -416,7 +416,7 @@ class McpHub {
       if (item.command) item.transport = { type: 'stdio', command: item.command, args: item.args || [], cwd: item.cwd, env: item.env };
       else if (item.url) item.transport = { type: 'http', url: item.url, headers: item.headers || {} };
     }
-    // C.212：HTTP 型端点先过一道地址校验 —— 明文 http 打到公网等于把鉴权令牌裸奔送出去。
+    // HTTP 型端点先过一道地址校验 —— 明文 http 打到公网等于把鉴权令牌裸奔送出去。
     //   只放行 https，以及 http 且明确指向本机（127.0.0.1 / localhost）。
     //   占位地址（含「你的域名」或 <…>）一律拒：装上去必然是坏的，不如当场说清楚。
     if (item.transport && String(item.transport.type) === 'http') {
@@ -469,10 +469,10 @@ class McpHub {
         if (ent.serverId !== sid) continue;
         tools.push({ name: full, remote: ent.remoteName, risky: ent.risky, title: ent.title });
       }
-      // C.251：把「是否缺授权」「有没有存过令牌」一并报给界面 ——
+      // 把「是否缺授权」「有没有存过令牌」一并报给界面 ——
       //   否则前端只能看到一句 error，没法判断该显示「重试」还是「一键授权」。
       const hasToken = !!(this.auth && this.auth.store && this.auth.store.get(sid));
-      // C.256：把凭证健康度一起带上 —— 界面可以直接显示「还有多久到期 / 要不要重新同意」
+      // 把凭证健康度一起带上 —— 界面可以直接显示「还有多久到期 / 要不要重新同意」
       let tk = null;
       if (this.auth && typeof this.auth.tokenInfo === 'function') {
         try { tk = this.auth.tokenInfo(sid); } catch (_) { tk = null; }
@@ -491,7 +491,7 @@ class McpHub {
         authRequired: !!(fail && fail.authRequired),
         authStatus: fail && fail.authStatus ? fail.authStatus : 0,
         hasToken: hasToken,
-        // C.256：令牌有效期 / 是否自动续 / 是否要重新同意
+        // 令牌有效期 / 是否自动续 / 是否要重新同意
         tokenExpiresInSec: tk ? tk.expiresInSec : 0,
         tokenAutoRenew: !!(tk && tk.autoRenew),
         reauthRequired: !!(tk && tk.reauthRequired),

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// watermark.js —— C.183 试用版产物水印（主进程，烧在文件里，改前端去不掉）
+// watermark.js —— 试用版产物水印（主进程，烧在文件里，改前端去不掉）
 //
-// 产品口径（2026-10-28 老板拍板）：
+// 产品口径（2026-10-28 约定：）：
 //   正版客户 → 一点水印都不打；
 //   未授权 / 试用 / 被冻结 / 品牌被换 / 文件被改 → 导出产物烧「DaNiu-AI 试用版」角标。
 //

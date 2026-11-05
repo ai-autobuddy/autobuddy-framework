@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// bff/audio-asr.js —— C.160 / P23 长音频转写（零第三方依赖，只用 Node 内置 fetch/FormData/Blob）
+// bff/audio-asr.js —— / P23 长音频转写（零第三方依赖，只用 Node 内置 fetch/FormData/Blob）
 // GW.184（2026-10-26）补正：说话人分离已打通，改走 SS-senseaudio-asr-pro ＋ 官方参数名。
 //
 // ⚠️ 能力边界（2026-10-26 两轮实测，宁缺勿编）：

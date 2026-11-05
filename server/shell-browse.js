@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 // ============================================================================
-// C.278（批二②）：壳内浏览引擎的 BFF 侧客户端
+// 壳内浏览引擎的 BFF 侧客户端
 //
 // 【一句话】把 `browser_use` 的动作转交给壳里的真实视图执行，并把它的话翻成模型能读的文本。
 //
@@ -13,8 +13,8 @@
 //   壳里的 ai-browse.js 启动时监听 127.0.0.1 的随机端口，并把 {port, token, pid}
 //   写进 ~/.autobuddy/shell-browse.json（权限 0600，退出即删）。
 //   BFF 是 main.js 的子进程，同一台机器同一用户 ⇒ 读这个文件即可拿到入口。
-//   不这么做的话就得改 main.js 往 BFF 的 env 里塞令牌 —— 而 main.js 是保护项、
-//   同时间段还有别的会话在改它，能不动就不动。
+//   不这么做的话就得改 main.js 往 BFF 的 env 里塞令牌 —— 而 main.js 属核心文件、
+//   改动面大，能不动就不动。
 //
 // 【失败怎么办】
 //   任何「壳不在／令牌失效／端口不通」都标记 fallback=true，让 index.js 退回旧的外部 Chrome 路径，
@@ -162,7 +162,7 @@ async function run(a) {
     ref: a.ref,
     selector: a.selector,
     text: a.text,
-    // C.281：type 的「按框名定位」走 field；find 的「找什么」走 text
+    // type 的「按框名定位」走 field；find 的「找什么」走 text
     field: a.field,
     role: a.role,
     exact: !!a.exact,
@@ -206,7 +206,7 @@ async function run(a) {
     return { summary: '页面结构已读到（可操作 ' + (d.count || 0) + ' 个）', content: fmtPage(d, ''), raw: d };
   }
 
-  // C.281：语义查找 —— 把「页面上写着『搜索』的那个按钮」直接变成可点的编号
+  // 语义查找 —— 把「页面上写着『搜索』的那个按钮」直接变成可点的编号
   if (act === 'find') {
     const refs = Array.isArray(d.refs) ? d.refs : [];
     if (!refs.length) {

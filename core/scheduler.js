@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 // DaNiu-AI 壳 —— P4-④ 统一任务调度器（2026-09-20）
-// 职责：给「编排计划」装上触发器——到点跑 / 隔多久跑一次 / 事件触发，对标 WorkBuddy 定时任务+自动化。
+// 职责：给「编排计划」装上触发器——到点跑 / 隔多久跑一次 / 事件触发，覆盖定时任务与自动化场景。
 //   例：每天早上 9 点跑「达人拓客找线索→AI客服写话术→汇总通知」这条编排流水线。
 // 设计：
 //   - 触发器三种：once(一次性到点) / interval(每 N 毫秒) / event(总线某主题出现时)
@@ -151,7 +151,7 @@ function _registerInternal(cfg = {}, forceId = null) {
     // 由 _tick 每 30s 判定是否到点（HH:MM），到点且本分钟内未跑过则触发
     job._lastFiredMinute = '';
   } else if (t.type === 'monthly') {
-    // 每月多日期：由 _tick 每 30s 判定「今天是选中日期 且 到点」
+    // 每月多日期：由 _tick 每 30s 判定「今天是选中日期且到点」
     if (!Array.isArray(t.days) || !t.days.length) {
       _jobs.delete(jobId);
       return { ok: false, msg: 'monthly 触发需要 days（1-31 的日期数组）' };

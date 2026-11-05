@@ -31,7 +31,7 @@ contextBridge.exposeInMainWorld('udlEngineAPI', {
   installStart: (dir) => ipcRenderer.invoke('udl-engine:install-start', dir || ''),
   installStatus: () => ipcRenderer.invoke('udl-engine:install-status'),
   installCancel: () => ipcRenderer.invoke('udl-engine:install-cancel'),
-  // ---- 检查更新（C.303）：查（只读远端清单）／装（后台跑，立刻返回）／查进度（轮询）
+  // ---- 检查更新：查（只读远端清单）／装（后台跑，立刻返回）／查进度（轮询）
   //   三者仍是纯 invoke，没有事件订阅，边界与上面 11 条一致。
   checkUpdate: () => ipcRenderer.invoke('udl-engine:check-update'),
   applyUpdate: () => ipcRenderer.invoke('udl-engine:apply-update'),

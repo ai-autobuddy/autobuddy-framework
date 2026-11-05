@@ -3,7 +3,7 @@
 // DaNiu-AI 壳 —— P4-③ 统一通知中心（2026-09-20）
 // 职责：把 event-bus 上的关键事件（任务完成/崩溃熔断/编排结果/云朵引擎事件）收口，
 //   按优先级路由到三个出口：桌面系统通知 / AutoBuddy 气泡 / relay→小程序。
-// 对标 WorkBuddy「完成后直接呈现可验收成果 + 远程推送」。
+// 设计目标：完成后直接呈现可验收成果，并支持远程推送。
 // 设计（延续 P3/P4 非破坏）：
 //   - 只订阅 event-bus，不改任何事件源；事件源零感知
 //   - 优先级路由表可配：high → 桌面通知+气泡+小程序；normal → 气泡；low → 仅记录
@@ -33,7 +33,7 @@ const ROUTES = [
   // P4-④ 调度器事件：定时/事件触发的编排结果
   { match: /^sched\.done$/, level: 'high', title: (e) => `定时任务完成：${e.payload.name || e.payload.jobId}`, body: (e) => `触发方式 ${e.payload.why}，编排 ${e.payload.runId} ${e.payload.ok ? '成功' : '失败'}` },
   { match: /^sched\.fail$/, level: 'high', title: () => '定时任务失败', body: (e) => `${e.payload.name || e.payload.jobId} ${e.payload.msg || ''}` },
-  // MON-001 延伸（C.238）：底部监控面板发现「本地服务掉线/恢复」时上报的事件。
+  // MON-001 延伸：底部监控面板发现「本地服务掉线/恢复」时上报的事件。
   //   刻意用 normal（AutoBuddy 气泡）而不是 high（桌面通知 + 小程序推送）：
   //   服务掉线往往只是客户没装/没启动某个子系统，弹系统通知太吵；气泡够醒目又不打扰。
   //   这是渲染层发的（source=monitor-panel），topic 前缀 panel. 不在系统级前缀黑名单里，能过守卫。

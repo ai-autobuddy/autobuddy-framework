@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 /* ============================================================================
- * C.207 · 声明式编排四原语 → DAG 展开器
+ * · 声明式编排四原语 → DAG 展开器
  * ----------------------------------------------------------------------------
  * 背景：执行引擎早就齐了（本目录 index.js 的 runWorkflow v2：
  *       同层并行 / 失败策略 / 共享状态 / 回放 / config.join='all' 汇聚 / 条件白名单求值），
@@ -12,7 +12,7 @@
  *   { name, desc, nodes, edges } —— 与 POST /api/workflows 的载荷同形。
  * 不碰执行器、不碰画布、不改任何既有语义。
  *
- * 四原语（老板口径：阶段 / 智能体 / 并行 / 流水线）：
+ * 四原语（约定：阶段 / 智能体 / 并行 / 流水线）：
  *   ① 阶段 stage    —— stages 数组，天然顺序推进
  *   ② 智能体 agent  —— 一个 llm 节点（可选 tool 节点）
  *   ③ 并行 parallel —— 同一 stage 里多个 agent 同时跑，下游用 join:'all' 汇聚

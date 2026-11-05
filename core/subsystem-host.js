@@ -166,7 +166,7 @@ function hide(id) { const rec = hosts.get(id); if (rec && rec.view) { try { rec.
 function hideAll(filter) { for (const [id, rec] of hosts) { if (!filter || filter(id, rec)) { try { rec.view.setVisible(false); } catch (_) {} rec.visible = false; } } return { ok: true }; }
 function setBounds(id, bounds) { const rec = hosts.get(id); if (rec && rec.view && bounds) { try { rec.view.setBounds(bounds); rec.bounds = bounds; } catch (_) {} } return { ok: true }; }
 
-// 【C.278 · 2026-11-03】只读取用出口：拿某个宿主真实活着的 WebContentsView。
+// 只读取用出口：拿某个宿主真实活着的 WebContentsView。
 // 为什么需要：ai-browse（壳内浏览引擎）要把 AI 的手伸进「客户眼前这一页」，
 //   而 `list()` 只吐 id/url/bounds 这些可观测字段，不吐 view 实例 —— 没有 view 就没法操作同一页。
 //   只吐「活着的」，视图已销毁一律 null，避免调用方拿到僵尸对象。
@@ -278,20 +278,20 @@ function list() {
       id, kind: rec.kind, external: !!rec.rendererManaged, attached: !!rec.attached, visible: !!rec.visible,
       url: (rec.rendererManaged ? (rec.url || '') : (_wcAlive(rec.view) ? (rec.view.webContents.getURL() || '') : '')),
       crashes: recent.length,
-      // 【MON-001 第2批 · C.218】最近一次异常时间（真机时点，null=窗口内无异常）
+      // 【MON-001 第2批 · 】最近一次异常时间（真机时点，null=窗口内无异常）
       //   为什么加：方案第 6 步「单体详情」要求显示「最近一次异常时间」，而原来只给次数，
       //   次数是窗口内聚合值，看不出「什么时候出的」。这里只读 rec.crashes 里的时间戳，不新增状态。
       lastCrashAt: recent.length ? Math.max.apply(null, recent) : null,
-      // 【MON-001 第2批 · C.218 补丁 · 2026-10-31】熔断标志（C.217 潜伏 bug 的修复）
+      // 【MON-001 第2批 · 补丁 · 2026-10-31】熔断标志（潜伏 bug 的修复）
       //   为什么必须补：面板的宿主列表来自 p3:hosts → snapshot() → 本函数，而 fused 原先只在
       //   memSnapshot() 里算 —— list() 不吐 fused，面板拿到的 h.fused 恒为 undefined，
       //   于是五态灯里「已熔断（红）」分支永远进不去，崩溃达阈值也只会显示成「黄（异常N次）」；
-      //   C.217 摘要条的「熔断 N」也因 filter(h => h.fused) 恒空而永远显示 0。
+      //   摘要条的「熔断 N」也因 filter(h => h.fused) 恒空而永远显示 0。
       //   取值走 isFused(id)（P4 收敛后的单一决策点），不在这里另立一套阈值判定。
       fused: isFused(id),
-      // 【C.247 · 2026-11-02】宿主在窗口里占的实际位置（setBounds 时已存在 rec.bounds，原先没吐出来）。
+      // 宿主在窗口里占的实际位置（setBounds 时已存在 rec.bounds，原先没吐出来）。
       //   为什么必须吐：WebContentsView 是原生层，CDP 截页面图截不到它，光看截图无法判断有没有越界。
-      //   本轮「超级员工广场顶部压住子系统 tab 那一行」就是只能靠这个字段量的 —— y 必须等于
+      //   本次「超级员工广场顶部压住子系统 tab 那一行」就是只能靠这个字段量的 —— y 必须等于
       //   AB_TOP_OFFSET(=32 菜单栏 + 44 顶栏 = 76)，写死 44 就会盖住顶栏。真机体检/监控面板同样用得上。
       bounds: rec.bounds || null,
       meta: rec.meta || {},
@@ -302,7 +302,7 @@ function list() {
 // crashPolicy 一并下发：面板要如实写出「几次/多久内算熔断」，不能让客户猜
 function snapshot() { return { count: hosts.size, hosts: list(), crashPolicy: { limit: DEFAULT_CRASH_LIMIT, windowMs: DEFAULT_CRASH_WINDOW } }; }
 
-// 【MON-001 第1批 · C.217 · 2026-10-31】宿主内存快照 —— 补上「资源管家空账本」
+// 【MON-001 第1批 · · 2026-10-31】宿主内存快照 —— 补上「资源管家空账本」
 //   为什么需要：resource-manager.js:171 getMemSnapshot() 遍历的是它自己的 registry（本壳从未往里注册），
 //   而真实宿主登记在本模块的 hosts 里 —— 两套册子互不相通，故 rm.snapshot().mem 恒为 []。
 //   这里【不合并两套账】（那要改软限/不健康判定/崩溃窗口，风险高），只做「按宿主 OS 进程号取工作集内存」的只读出口。
@@ -352,13 +352,13 @@ module.exports = {
   registerExternal, unregisterExternal, setExternalVisible, reportCrash, showExclusive,
   isFused, crashCount,
   status, list, snapshot, memSnapshot,
-  getView, getWin,   // C.278：壳内浏览引擎专用只读出口（见上方注释）
+  getView, getWin,   // 壳内浏览引擎专用只读出口（见上方注释）
 };
 
-// ===== C.278（2026-11-03 · 批二②「浏览器同一页打通」）壳内浏览引擎自举 =====
+// ===== 壳内浏览引擎自举 =====
 // 【为什么挂在这里而不是 main.js】
-//   main.js 是保护项（整文件灌回等于壳连窗都起不来），且同一时间段有别的会话正在改它
-//   （C.277 补审批闸「本会话不再问」）。本文件 main.js 早已 require + init，
+//   main.js 属于核心文件（整文件覆盖会导致壳无法启动），且改动面大
+//   （补审批闸「本会话不再问」）。本文件 main.js 早已 require + init，
 //   在这里 require 一次 ai-browse 就等于「壳启动时自动带上浏览引擎」，而 main.js 一行不动。
 // 【失败不影响宿主】ai-browse 只起一个 127.0.0.1 内部端点（listen(0) 随机端口），
 //   任何异常都被吞掉并记账，宿主的挂载/显隐/崩溃自愈能力完全不受影响。

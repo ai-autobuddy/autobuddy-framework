@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// AutoBuddy 真 MCP 协议层（C.149 · P0-1）
+// AutoBuddy 真 MCP 协议层（· P0-1）
 // 职责：按 Model Context Protocol 规范做「真协议」客户端 —— 不是内部工具换皮。
 //   ① JSON-RPC 2.0 编解码（request / response / notification / error）
 //   ② initialize 握手（协议版本三档自动降级 + notifications/initialized 收尾）
@@ -36,7 +36,7 @@ class McpRpcError extends Error {
   }
 }
 
-// C.251（P25 二档）：端点要求授权时专用的错误。
+// （P25 二档）：端点要求授权时专用的错误。
 //   为什么不能只抛「MCP HTTP 401」：上层分不清「坏了」和「还没授权」——
 //   前者该报错，后者该请客户点一下「同意」。分开表达，界面才能给出正确的那一个动作。
 class McpAuthRequiredError extends Error {
@@ -262,7 +262,7 @@ class HttpTransport {
       'Content-Type': 'application/json',
       'Accept': 'application/json, text/event-stream',
     }, this.headers);
-    // C.251：授权令牌是会过期的活凭证 —— 每次请求都向 BFF 现要一份最新的，
+    // 授权令牌是会过期的活凭证 —— 每次请求都向 BFF 现要一份最新的，
     //   而不是建连时把 Bearer 拷死进 headers（那样令牌一过期，整条连接只能推倒重连）。
     if (typeof this.cfg.getAuthHeaders === 'function') {
       try {
@@ -449,7 +449,7 @@ class McpConnection {
     else if (this.cfg.command) out = { type: 'stdio', command: this.cfg.command, args: this.cfg.args, cwd: this.cfg.cwd, env: this.cfg.env, shell: this.cfg.shell };
     else if (this.cfg.url) out = { type: 'http', url: this.cfg.url, headers: this.cfg.headers };
     else out = {};
-    // C.251：把「每次现取授权头」的能力带进传输层（stdio 用不上）
+    // 把「每次现取授权头」的能力带进传输层（stdio 用不上）
     if (typeof this.cfg.getAuthHeaders === 'function' && out.type !== 'stdio') out.getAuthHeaders = this.cfg.getAuthHeaders;
     return out;
   }

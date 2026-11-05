@@ -2,15 +2,15 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 'use strict';
 /* ============================================================================
- * dn-approve-gate.js —— 【C.234 · P55】审批闸内核 v1.0.0
+ * dn-approve-gate.js —— 审批闸内核 v1.0.0
  *
- * 管什么：一次工具调用遇到 P52 判「需要确认(ask)」时，
+ * 管什么：一次工具调用遇到判「需要确认(ask)」时，
  *   ① 该不该弹窗；② 弹完「仅这次 / 本会话不再问 / 拒绝」怎么算；
  *   ③ 批准后重试一次；④ 关窗、超时、弹窗自身报错，一律按拒绝（fail-closed）。
  *
  * 不干什么（刻意切开，为了能离线全覆盖）：
  *   · 不建窗口、不发 IPC、不 require('electron')；
- *   · 不写策略判定（那是 P52 tool-policy 的事）、不写账本（那是 P53 的事）。
+ *   · 不写策略判定（那是 tool-policy 的事）、不写账本（那是的事）。
  *   ⇒ 所以本模块在纯 Node 里就能跑，30+ 用例不需要起 Electron。
  *
  * 三条铁律
@@ -31,7 +31,7 @@ const DEFAULT_TTL_MS = 120000;
 const VERDICTS = ['once', 'session', 'deny'];
 
 /**
- * 【C.277 2026-11-03】本会话已批准表的容量上限。
+ * 本会话已批准表的容量上限。
  * 为什么要上限：这张表活到进程退出。手机远程审批每换一种说法就是一条新记录，
  *   客户天天用、一天几十条，跑一周能攒出上千条 —— 那是内存泄漏，不是功能。
  *   满了按「最早记的先生效出局」腾位（Map 天然按插入顺序，取第一个删）。
@@ -85,7 +85,7 @@ function normCmd(c) {
 
 /**
  * 一个调用的身份：tool + 目标。
- * 目标优先级：path > root > cmd > cwd（与 P52 的 toPolicyRequest 口径一致，别各说各话）
+ * 目标优先级：path > root > cmd > cwd（与策略层 toPolicyRequest 的口径一致，别各说各话）
  */
 function keyOf(method, params) {
   const tool = String(method || '').trim();
@@ -102,7 +102,7 @@ function keyOf(method, params) {
 
 /* ------------------------------------------- 远程审批（手机发起 · 电脑拍板）的会话身份 */
 /**
- * 【C.277 2026-11-03】补 C.273 遗留 —— 为什么远程审批原先记不住「本会话不再问」：
+ * 补遗留 —— 为什么远程审批原先记不住「本会话不再问」：
  *   闸的会话表按 keyOf(method, params) 存，而手机发来的只有**一段人话**（标题＋动作），
  *   没有 method/params ⇒ 根本没有 key 可存，点完「不再问」下次照样弹窗。
  * 这里给远程请求一个**与本地工具同格式**的身份：tool = 标题、kind 固定 'remote'、target = 动作。
@@ -166,7 +166,7 @@ class ApproveGate {
     return this._session.has(k);
   }
 
-  /** 【C.277】按**裸 key** 查本会话是否已批准。
+  /** 按**裸 key** 查本会话是否已批准。
    *  与 isSessionAllowed 的区别：那个按 (method, params) 现算 key，只有本地工具调用有；
    *  手机远程审批只有一段人话，key 由 remoteKeyOf 预先算好，故只能按裸 key 查。 */
   hasSessionKey(key) {
@@ -174,7 +174,7 @@ class ApproveGate {
     return !!k && this._session.has(k);
   }
 
-  /** 【C.277】把一条「工具+目标」直接记进本会话（外部入口用，如手机远程审批）。
+  /** 把一条「工具+目标」直接记进本会话（外部入口用，如手机远程审批）。
    *  🔴 走到这里的前置条件只有一个：**电脑前的人**在本机窗口里点了「本会话不再问」。
    *     手机侧无论发什么请求都写不进这张表 —— 手机永远只能发起和看结果。
    *  🔴 表满按最早记录出局，不让它无限长（见 SESSION_CAP）。 */

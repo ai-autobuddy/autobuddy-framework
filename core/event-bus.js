@@ -22,7 +22,7 @@ class EventBus {
     this._stats = new Map();       // topic -> 发布次数
     this._log = () => {};
     this._broadcast = null;        // 可选：广播到渲染进程 (channel) => void
-    this._guards = new Map();      // C.151：topic -> 前置守卫数组（动作发射前征询）
+    this._guards = new Map();      // topic -> 前置守卫数组（动作发射前征询）
   }
 
   init(opts = {}) {
@@ -42,11 +42,11 @@ class EventBus {
     return evt.seq;
   }
 
-  // ===== C.151（P1-②）：前置守卫 —— 给「动作发射前」装否决权 =====
+  // ===== （P1-②）：前置守卫 —— 给「动作发射前」装否决权 =====
   // 原来只有 publish（事后播报），订阅方只能"知道"，拦不住。这里补上"发射前先问一声"。
   // 语义：guard(topic, fn) 注册；publishGuarded 先跑完守卫链，全过才真正 publish。
   //   任一守卫明确拒绝（返回 false 或 {allow:false}）⇒ 原动作不执行，改发 eb.blocked 留痕。
-  // 容错：守卫抛异常 / 超时 一律按【放行】处理并记 WARN。
+  // 容错：守卫抛异常 / 超时一律按【放行】处理并记 WARN。
   //   守卫是外挂代码，不能因为它的 bug 把整个产品锁死（可用性优先）；只有明确拒绝才算拒绝。
   guard(topic, handler, opts = {}) {
     const t = String(topic || '*');
@@ -164,7 +164,7 @@ class EventBus {
       seq: this._seq,
       topics: [...this._stats.entries()].map(([topic, count]) => ({ topic, count })),
       listenerCount: this._ee.eventNames().reduce((n, name) => n + this._ee.listenerCount(name), 0),
-      guardCount: this.guards().length, // C.151：当前生效的前置守卫数
+      guardCount: this.guards().length, // 当前生效的前置守卫数
     };
   }
 }

@@ -2,23 +2,23 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 'use strict';
 /*
- * P51 · 桌面原生工具层 · 执行宿主（tool-host）
+ * · 桌面原生工具层 · 执行宿主（tool-host）
  * ==========================================================================
  * 职责：把「模型想干的事」变成「本机上真实发生的事」。
  *   7 个原子工具：fs.read / fs.write / fs.edit / fs.list / fs.search / fs.delete / proc.exec
  *   独立进程 + NDJSON JSON-RPC over stdio —— 主进程不加载本文件，只 fork 它。
  *
- * C.272 · 批二①「终端会话」：工具数 7 → 11
+ * · 「终端会话」：工具数 7 → 11
  *   新增 4 个：proc.session（会话记账）/ proc.spawn（后台起任务）
  *             / proc.output（按位置增量读输出）/ proc.kill（终止任务）
  *   🔴 设计底线：**不养常驻 shell 进程**。
- *      养常驻 shell 能真记 cd，但 shell 里的 cd 没法通过参数传出去，且等于把 P51
+ *      养常驻 shell 能真记 cd，但 shell 里的 cd 没法通过参数传出去，且等于把
  *      立下的「命令一律 args 数组化、永不走 shell 拼接」拆了 —— 底线一行不动。
  *      改用「会话记账」：会话只记 cwd + 额外 env；cd 只校验目录存在并记下来，
  *      之后每次执行自动带上这个目录。客户机器上不会出现一个游离 shell 在后台。
  *
  * 为什么必须是独立进程（不是塞进 main.js）：
- *   1. main.js 已 402 KB / 7,272 行且在 _file_gate 保护类内，每加一行都要老板授权；
+ *   1. main.js 已 402 KB / 7,272 行且属核心文件，每次改动都要评审；
  *   2. 崩溃隔离 —— fs.search 在大目录跑爆内存，不能带崩整个壳；
  *   3. 权限隔离 —— 子进程可单独降权，主进程保持原权限；
  *   4. 可替换 —— 将来换 Rust/Go 重写，主进程协议不变。
@@ -28,7 +28,7 @@
  *   S3 命令一律 args 数组化，**永不走 shell 拼接**（spawn 的 shell:false）；
  *   S5 写盘由上层 dn-changes-main 打 checkpoint —— 本层只负责「写成功且可核对」；
  *   S6 凭据目录内容不进日志、不外发（本层日志只记路径与字节数，绝不记内容）。
- *   S7 删除必须先入回收区（C.265 起）：快照不落地就拒删，整目录删除必须显式 recursive。
+ *   S7 删除必须先入回收区（起）：快照不落地就拒删，整目录删除必须显式 recursive。
  *
  * 协议（每行一个 JSON，UTF-8，LF）：
  *   请求  {"id":"<任意>","method":"fs.read","params":{...}}
@@ -47,7 +47,7 @@ const { spawn } = require('child_process');
 const readline = require('readline');
 
 // ------------------------------------------------------------------ 常量
-const VERSION = '1.2.0';   // 1.2.0（C.272）：新增终端会话四件套（session/spawn/output/kill），工具数 7 → 11
+const VERSION = '1.2.0';   // 1.2.0：新增终端会话四件套（session/spawn/output/kill），工具数 7 → 11
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;   // 单次输出上限 8 MB（同 proc-host）
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;  // 默认 10 分钟（同 proc-host）
 const MAX_READ_BYTES = 64 * 1024 * 1024;    // 单文件读取上限 64 MB
@@ -56,7 +56,7 @@ const MAX_READ_LINES = 20000;
 const MAX_SEARCH_RESULTS = 2000;
 const MAX_WALK_ENTRIES = 200000;            // 遍历防爆：最多看 20 万个目录项
 
-// ---- C.272 终端会话四件套的配额 ----
+// ---- 终端会话四件套的配额 ----
 const MAX_SESSIONS = 32;                   // 同时存活会话上限
 const MAX_SESSION_TTL_MS = 2 * 60 * 60 * 1000;  // 会话空闲 2 小时自动回收
 const MAX_TASKS = 64;                      // 同时存活后台任务上限
@@ -322,7 +322,7 @@ TOOLS['fs.edit'] = function (p) {
 
   const out = p.all ? text.split(oldS).join(newS) : text.replace(oldS, newS);
 
-  // 🔴 断言「替换后确实包含新串」（C.196 血的教训：静默替换失败）
+  // 🔴 断言「替换后确实包含新串」（血的教训：静默替换失败）
   if (!out.includes(newS)) throw fail('PATCH_UNVERIFIED', '替换后未检出新串，已中止（文件未改动）');
 
   atomicWrite(abs, out);
@@ -339,7 +339,7 @@ TOOLS['fs.edit'] = function (p) {
 };
 
 // -------------------------------------------------- fs.delete 的回收区（删除前强制快照）
-// 【C.265 · 2026-11-03】老板四点批复第④条：「删除文件补实现方式（建议补实现＋强制快照）」。
+// 设计要求：删除文件必须补实现方式，并强制留存快照。
 // 落点选择：不挂在主进程的变更账本上，直接在 tool-host 内做「复制进回收区 → 确认落地 → 才 unlink」。
 // 理由：tool-host 是独立子进程；即使主进程崩了、账本没落盘，回收区里也一定有一份完整副本。
 // 三条硬规矩：
@@ -585,7 +585,7 @@ TOOLS['fs.search'] = function (p) {
 };
 
 // ==========================================================================
-// C.272 · 终端会话层（不养 shell，只记账）
+// · 终端会话层（不养 shell，只记账）
 // ==========================================================================
 // 会话 = { id, cwd, env, createdAt, lastUsedAt }
 //   · cwd  由 proc.session 的 cd 动作改写 —— **只校验目录存在并记下来，不真跑 shell**
@@ -596,7 +596,7 @@ TOOLS['fs.search'] = function (p) {
 //
 // 🔴 为什么这样切：
 //   养常驻 shell 进程确实能让 cd 生效，但 shell 内的 cd 无法以参数形式传出，
-//   等于把 P51 的 shell:false 底线拆掉。改记账后，进程仍然是一个个独立 spawn，
+//   等于把的 shell:false 底线拆掉。改记账后，进程仍然是一个个独立 spawn，
 //   每次执行都带 args 数组 + shell:false，客户机器上也没有游离 shell。
 const SESSIONS = new Map();     // sessionId -> session
 const TASKS = new Map();        // taskId -> task
@@ -898,7 +898,7 @@ TOOLS['proc.exec'] = async function (p) {
     // 真正的 shell 拼接拦截靠 shell:false —— 参数里的元字符不会被解释。
   }
   const args = Array.isArray(p.args) ? p.args.map(String) : [];
-  // C.272 会话继承：带了 sessionId 就用会话里记的 cwd 与 env（会话优先于显式 cwd，
+  // 会话继承：带了 sessionId 就用会话里记的 cwd 与 env（会话优先于显式 cwd，
   // 因为会话的语义就是「记住上次 cd 到哪」；显式 cwd 可以用另一个会话或不带会话来覆盖）。
   let cwd = process.cwd();
   let sessionEnv = {};

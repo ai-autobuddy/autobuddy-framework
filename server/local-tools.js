@@ -2,34 +2,34 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 'use strict';
 /**
- * ============ C.85 · 本地文件与命令工具（桌面端专属） ============
- * 老板 2026-10-19 拍板：
+ * ============ 本地文件与命令工具（桌面端专属） ============
+ * 约定：
  *   ① 先上「读文件 / 写文件 / 列目录 / 查文件 / 执行命令」5 个，桌面端；
  *   ② 执行口径照「先读 → 再执行 → 再写」，无需二次确认（原话：复杂任务不可能一直等二次三次四次确认）。
  *
- * 与 C.84 已上线的 shell:writeLocalFile 同源同口径，不另造一套规矩：
+ * 与既有的 shell:writeLocalFile 同源同口径，不另造一套规矩：
  *   · 必须绝对路径（相对路径一律拒，防止按 cwd 瞎猜）
- *   · 系统目录 / 程序目录 / 客户端自身目录 一律禁写
+ *   · 系统目录 / 程序目录 / 客户端自身目录一律禁写
  *   · 可执行 / 驱动类后缀（exe dll sys scr msi com pif cpl drv ocx efi lnk）一律禁写
  *   · 父目录必须已存在（不自动建目录）
  *   · 覆盖前先整份备份 <原名>.bak-<时间戳>
  *   · 先写同目录 .tmp 再 rename（断电/报错不留半个坏文件）
  *
- * 与 C.84 的差异（老板本轮明确要求）：
+ * 与既有实现的差异（本次设计要求）：
  *   · 不再弹二次确认 —— 改由「物理硬约束 + 写前自动备份」兜底，客户不被反复打断
  *   · 新增命令执行，按「黑名单 + 超时 + 输出截断」兜底，而不是逐条问
  *
  * 只在桌面壳内启用（AB_DESKTOP=1 或 AB_LOCAL_TOOLS=1）；网页版无写盘/执行能力。
  *
- * ============ C.285（2026-11-03 · 批二续② · 方案 A）：批量多文件编辑 ============
- * 老板原话「按 A 起」——扩展现有的写文件工具一次收多个文件、产出一份合并差异，
+ * ============ ：批量多文件编辑 ============
+ * 约定：「按 A 起」——扩展现有的写文件工具一次收多个文件、产出一份合并差异，
  * **不新增工具名**（工具数仍 11，不动主进程 main.js 的白名单）。
  *
  * 为什么不是「一个文件一条调用」：客户说「把这三个页面的标题都改一下」时，
  *   模型要发 3 次调用、看 3 份回执、还要自己拼「到底总共改了多少」；一旦第 2 个文件
  *   失败，前面那个已经落盘了 —— 客户拿到的是「改了一半」的现场。
  *
- * 本轮的硬规矩：
+ * 本次的硬规矩：
  *   · **先全量预检，全部通过才落盘**；任一文件不合法 ⇒ 一个都不写，并逐条报出哪个为什么不合法
  *   · 每个文件仍然单独走 pathGuard（绝对路径 / 系统目录 / 可执行后缀）+ 父目录须存在 +
  *     大小上限 + 覆盖前 .bak-<时间戳> + 原子写 + sandbox.track，一条都没省
@@ -45,19 +45,19 @@ const path = require('path');
 const os = require('os');
 const { exec } = require('child_process');
 
-// C.150：逐路径沙箱（任务级快照 + 整体回滚）。只取单例，dataDir 由 index.js 注入。
+// 逐路径沙箱（任务级快照 + 整体回滚）。只取单例，dataDir 由 index.js 注入。
 const { sandbox } = require('./sandbox');
 
-// C.150：只读命令 —— 不改磁盘，执行前不做目录快照（省掉绝大多数开销）
+// 只读命令 —— 不改磁盘，执行前不做目录快照（省掉绝大多数开销）
 const READONLY_CMD_RE = /^\s*(dir|ls|ll|cat|type|head|tail|more|less|find|findstr|grep|rg|where|which|pwd|echo|node\s+-[vV]|python\s+--?[vV]|npm\s+(ls|list|view|v)\b|git\s+(status|log|diff|show|branch|remote|config\s+--get))/i;
 
 const LOCAL_ENABLED = process.env.AB_DESKTOP === '1' || process.env.AB_LOCAL_TOOLS === '1';
 
 // ---------- 限额 ----------
 const MAX_READ_BYTES = 8 * 1024 * 1024;    // 单次读上限 8MB
-const MAX_WRITE_BYTES = 8 * 1024 * 1024;   // 单次写上限 8MB（与 C.84 对齐）
+const MAX_WRITE_BYTES = 8 * 1024 * 1024;   // 单次写上限 8MB（与既有实现对齐）
 const MAX_CMD_OUTPUT = 30000;              // 命令输出截断阈值（字符）
-// C.86【老板 2026-10-19 明令】「15 秒根本就不够」—— 默认给 3 分钟，硬上限 10 分钟。
+// 设计要求「15 秒根本就不够」—— 默认给 3 分钟，硬上限 10 分钟。
 //   复杂任务里一条 npm install / mvn package / 全量测试本来就该跑几分钟，
 //   卡在 60s/300s 等于把「真干活」这条路堵死。真要防挂死靠的是超时终止 + 输出截断，不是压短时限。
 const DEFAULT_TIMEOUT = 180 * 1000;
@@ -136,7 +136,7 @@ function stamp() {
 
 // 原子写：先写 .tmp 再 rename。返回备份文件名（无则空串）
 async function atomicWrite(abs, buf) {
-  // C.150：写前把「原状」记进本轮任务沙箱。任何失败都不影响写入；
+  // 写前把「原状」记进本次任务沙箱。任何失败都不影响写入；
   //   不在任务作用域内（BFF 自身状态写盘）时 track 自动返回 false。
   try { await sandbox.track(abs); } catch (_) {}
   const dir = path.dirname(abs);
@@ -158,7 +158,7 @@ async function atomicWrite(abs, buf) {
   return { bak, existed: exists };
 }
 
-// ============ C.285：批量多文件 ============
+// ============ 批量多文件 ============
 const MAX_BATCH_FILES = 50;        // 一次最多写多少个文件
 const MAX_BATCH_EDITS = 200;       // 一次最多提交多少处替换
 const DIFF_CTX = 3;                // 差异上下文行数（与 git 默认一致）
@@ -305,7 +305,7 @@ async function fsRead(args) {
 
 // ---------- 写文件 ----------
 async function fsWrite(args) {
-  // C.285：一次写多个文件
+  // 一次写多个文件
   const many = Array.isArray(args.files) ? args.files : null;
   if (many) {
     if (!many.length) throw new Error('files 是空的，没有要写的文件。');
@@ -344,7 +344,7 @@ async function fsWrite(args) {
   };
 }
 
-// C.285：一次写多个文件 —— 先全部预检，全过才落盘，最后给一份合并差异
+// 一次写多个文件 —— 先全部预检，全过才落盘，最后给一份合并差异
 async function fsWriteBatch(list) {
   if (list.length > MAX_BATCH_FILES) {
     throw new Error('一次最多写 ' + MAX_BATCH_FILES + ' 个文件，这次收到 ' + list.length + ' 个，请分批提交。');
@@ -464,7 +464,7 @@ async function fsWriteBatch(list) {
 
 // ---------- 精确替换 ----------
 async function fsEdit(args) {
-  // C.285：一次提交多处替换（可跨多个文件）
+  // 一次提交多处替换（可跨多个文件）
   const many = Array.isArray(args.edits) ? args.edits : null;
   if (many) {
     if (!many.length) throw new Error('edits 是空的，没有要改的地方。');
@@ -503,7 +503,7 @@ async function fsEdit(args) {
   const { bak } = await atomicWrite(p, buf);
   const addN = newText ? newText.split(/\r?\n/).length : 0;
   const delN = oldText ? oldText.split(/\r?\n/).length : 0;
-  // C.285：单文件也给一眼差异（短就带上，长就只报行数，避免把回复撑爆）
+  // 单文件也给一眼差异（短就带上，长就只报行数，避免把回复撑爆）
   const d = unifiedDiff(normRaw, nextNorm);
   const dLines = d.text ? d.text.split('\n').length : 0;
   const showDiff = d.text && dLines <= 30 && d.text.length <= 3000;
@@ -516,7 +516,7 @@ async function fsEdit(args) {
   };
 }
 
-// C.285：一次提交多处替换 —— 逐文件串行预演，全部合法才落盘，最后给一份合并差异
+// 一次提交多处替换 —— 逐文件串行预演，全部合法才落盘，最后给一份合并差异
 async function fsEditBatch(list) {
   if (list.length > MAX_BATCH_EDITS) {
     throw new Error('一次最多提交 ' + MAX_BATCH_EDITS + ' 处替换，这次收到 ' + list.length + ' 处，请分批提交。');
@@ -768,7 +768,7 @@ async function fsSearch(args) {
 }
 
 // ---------- 执行命令 ----------
-// 黑名单：只在「会造成不可逆破坏 / 关机 / 改账户 / 动引导」时才拒，其余一律放行（老板要高效，不逐条问）
+// 黑名单：只在「会造成不可逆破坏 / 关机 / 改账户 / 动引导」时才拒，其余一律放行（讲效率，不逐条问）
 const DANGER_PATTERNS = [
   { re: /\bmkfs(\.\w+)?\b/i, why: '格式化文件系统' },
   { re: /\bformat\s+[a-z]:/i, why: '格式化磁盘' },
@@ -829,7 +829,7 @@ async function execCommand(args) {
       throw new Error('这条命令被安全策略拒绝：' + d.why + '。这属于不可逆的系统级破坏操作，本机执行接口不接管。');
     }
   }
-  // C.150：命令改哪些文件无法预知 ⇒ 执行前对整个工作目录做有界快照。
+  // 命令改哪些文件无法预知 ⇒ 执行前对整个工作目录做有界快照。
   //   有 cwd 扫 3 层；无 cwd（默认主目录）只扫顶层，避免把客户主目录整份复制。
   //   只读命令直接跳过 —— 每条命令都等几秒快照是不可接受的体验。
   //   ⚠️ 只读判定必须先排除「带重定向/管道/串联」的命令：echo hi > a.txt 写盘但 echo 本身是"只读"，

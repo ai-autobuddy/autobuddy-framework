@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// dn-artifacts-main.js — C.061 · DA-产物落盘标准件（主进程核心）
-// 规范：《DA-产物落盘标准件规范 v0.1》（2026-10-15 老板批准）
+// dn-artifacts-main.js — · DA-产物落盘标准件（主进程核心）
+// 规范：《DA-产物落盘标准件规范 v0.1》
 //
 // 落盘结构（客户本机 · 客户自有 ⇒ 合规；服务器只持脱敏索引）：
 //   <root>/<subsysId>/<YYYY-MM-DD>/

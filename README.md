@@ -60,7 +60,7 @@
 | 📜 许可 | Apache-2.0（商标与品牌资产不在授权范围内） |
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
 | 🔖 版本 | `v0.1.0` ・ 首批框架层源码开放 |
-| 📦 当前批次 | 39 个核心模块 + 4 个真机可跑脚本 + 1 个接入示例 |
+| 📦 当前批次 | 37 个核心模块 + 4 个真机可跑脚本 + 1 个接入示例 |
 | 🌐 官网 | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
 | 🖥️ 在线体验 | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
@@ -85,7 +85,7 @@
 | --- | --- |
 | 🧠 有 AI 智能体 / 垂直能力的团队 | 按 `SUB_META` 6 字段接入，立即获得调度、编排、通知、权限、多端分发 |
 | 🛠️ 想把 AI 能力嵌进自己产品的开发者 | 开放 API：只改一个 `base_url`，OpenAI SDK 直接可用 |
-| 📚 想读框架源码、提改进建议的工程师 | 39 个模块可读、可提 Issue、可提 PR |
+| 📚 想读框架源码、提改进建议的工程师 | 37 个模块可读、可提 Issue、可提 PR |
 | 🏢 关注数据主权的团队 | 零留存 + 四条自接存储通道，产物终点由自己指定 |
 
 ### 📑 ✨ 你会得到什么
@@ -198,12 +198,12 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
                                ▼  ipcMain.handle / ipcMain.on
         ┌────────────────────────────────────────────────────┐
         │  Main Process  ○ 宿主 · 调度 · 编排 · 权限          │
-        │  core/         ○ 27 个模块                         │
+        │  core/         ○ 26 个模块                         │
         └──────────────────────┬─────────────────────────────┘
                                ▼
         ┌────────────────────────────────────────────────────┐
         │  本地服务  ○ BFF · 能力引擎 · MCP · 沙箱 · 检索     │
-        │  server/   ○ 12 个模块                             │
+        │  server/   ○ 11 个模块                             │
         └──────────────────────┬─────────────────────────────┘
                                ▼
         ┌────────────────────────────────────────────────────┐
@@ -240,7 +240,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 | 能力引擎 | `server/local-tools.js`、`server/mcp-hub.js`、`server/mcp-protocol.js` | 本地能力注册、MCP 协议与授权闭环 |
 | 浏览器自动化 | `server/browser-driver.js`、`server/sandbox.js` | 自研 CDP 桥（零第三方浏览器库）、沙箱隔离 |
 | 自愈与容错 | `core/self-heal.js`、`core/dn-changes-main.js` | 失败退避重试、断点续跑、变更审计 |
-| 知识检索 | `server/ima-parser.js`、`server/session-store.js` | 全文检索与会话快照、断线恢复 |
+| 知识检索 | `server/session-store.js` | 会话快照与断线恢复（全文检索能力按批次开放） |
 
 ---
 
@@ -481,7 +481,7 @@ git clone https://github.com/ai-autobuddy/autobuddy-framework.git
 cd autobuddy-framework
 npm install
 
-npm run verify      # 只读自检：39 个模块 + SPDX 头 + 合规文件
+npm run verify      # 只读自检：37 个模块 + SPDX 头 + 合规文件
 npm start           # 最小服务骨架，默认 127.0.0.1:5180
 npm run example     # 打印一份 6 字段 SUB_META 示例并校验
 npm run build:web   # 前端投影构建钩子（当前批次如实报告占位状态）
@@ -495,7 +495,7 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 ```
 
 ▫ 端口可用 `AB_FRAMEWORK_PORT` 覆盖，监听地址可用 `AB_FRAMEWORK_HOST` 覆盖。
-▫ `npm run verify` 为真机可跑的只读自检，本机实测输出：`core/ 27 modules`、`server/ 12 modules`、`39 modules / 697 KB`、`OK`。
+▫ `npm run verify` 为真机可跑的只读自检，本机实测输出：`core/ 26 modules`、`server/ 11 modules`、`37 modules / 676 KB`、`OK`。
 
 **发布阶段说明**：本仓库处于「框架壳开源」的首批，公开的是**框架层核心模块源码**；`web/src/` 仍为占位，业务端点与完整运行时尚未随本批次开放。上述脚本是**真实可运行的最小骨架**，不是完整产品。可运行示例、接入文档与 CLI 脚手架按批次补齐（见[路线图](#十三路线图)）。
 
@@ -505,8 +505,8 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 
 | 路径 | 内容 | 数量 |
 | --- | --- | --- |
-| `core/` | 桌面主进程框架模块：宿主、调度、编排、通知、权限、自愈、更新 | 27 个 `.js` |
-| `server/` | 本地服务能力层：工具、MCP、浏览器驱动、沙箱、会话、ASR | 12 个 `.js` |
+| `core/` | 桌面主进程框架模块：宿主、调度、编排、通知、权限、自愈、更新 | 26 个 `.js` |
+| `server/` | 本地服务能力层：工具、MCP、浏览器驱动、沙箱、会话、ASR | 11 个 `.js` |
 | `web/src/` | 前端投影区（占位，按批次开放） | 占位 |
 | `scripts/serve.js` | 最小本地服务骨架：`/health` `/v1/docs` | 1 |
 | `scripts/verify.js` | 只读自检：模块、SPDX 头、合规文件 | 1 |
@@ -683,7 +683,7 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 | 阶段 | 目标 | 状态 |
 | --- | --- | --- |
 | 阶段一 · 框架能力公开 | 公布框架技术参数与扩展点规范 | ✅ 已随白皮书 V5.0 完成 |
-| 阶段二 · 框架壳开源仓库开放 | 框架层代码开放可读、可提 Issue、可提 PR | 🟢 本仓库：39 个核心模块 + 可运行骨架已开放 |
+| 阶段二 · 框架壳开源仓库开放 | 框架层代码开放可读、可提 Issue、可提 PR | 🟢 本仓库：37 个核心模块 + 可运行骨架已开放 |
 | 阶段三 · 示例与接入文档补齐 | 接入指南、CLI 脚手架、更多可运行示例 | ○ 按批次推进（本批次已交付最小骨架与 1 个示例） |
 | 阶段四 · 首批智能体子系统集成共创 | 外部团队完成接入并在生态中公示 | ○ 时间待定 |
 | 阶段五 · 框架与生态共治 | 由社区共同演进框架标准 | ○ 时间待定 |

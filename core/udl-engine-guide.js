@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
-// udl-engine-guide.js —— 超级直播系统「本地引擎安装向导」（C.279 / 2026-11-03）
+// udl-engine-guide.js —— 超级直播系统「本地引擎安装向导」
 //
 // 为什么单独一个模块
 //   main.js 已经 446 KB。再往里堆窗口创建 + 磁盘/显卡探测 + 一组 IPC，以后谁都不敢动。
 //   这里把「读分发清单 / 探测本地引擎 / 开向导窗 / 响应页面动作」整块独立出来，
 //   main.js 只加一次 register()，装配关系一眼看得见。
 //
-// 老板口径（硬约束）
+// 约定：（硬约束）
 //   · 面板只给真数据：装机状态、磁盘余量、显卡、五个分卷全部实时实测，不写死、不做演示态；
 //   · 每个按钮都有真动作，不允许空壳按钮；
 //   · 引擎版本目录必须带 v 前缀（v1.0.0）—— udl-bridge 的版本扫描是 /^v[\d.]+$/i，
 //     清单若写成 1.0.0，会出现「装完了壳还认不出来」这种最坏情况；
 //   · 分发清单跟发行包走：assets/engine-manifests/udl-engine.json，不从线上拉。
-//     例外（C.303，老板 2026-11-04 授权）：清单里的 update.manifest_url 指向云盘上的
+//     例外（，约定：）：清单里的 update.manifest_url 指向云盘上的
 //     同名清单，只用来「比对构建号 / 拿包直链」；装机判断与自检仍然只认本地那份，不走网络。
 //
 // 本模块只做三件事：读、探、开窗。不下载、不解压、不删除 —— 谁都不许在这里动客户的盘。
-//   例外（C.303 检查更新）：下载与解压全部委托给公共分发件 engine-installer.js，
+//   例外（检查更新）：下载与解压全部委托给公共分发件 engine-installer.js，
 //   本模块自己不写一行下载/解压代码；写盘只有一处 —— 装成功之后写 .dnai-build 构建号。
 //   唯一例外是「半自动收尾」：合并、校验、解压、就位这套动作全部关在 udl-engine-installer.js 里，
 //   那边逐条写了「绝不删客户分卷 / 失败不留半包 / 目标非空绝不覆盖」，改它之前先读那段注释。
@@ -29,7 +29,7 @@ const os = require('os');
 const { execFile } = require('child_process');
 const { BrowserWindow, ipcMain, shell, clipboard, dialog } = require('electron');
 const installer = require('./udl-engine-installer');
-// C.303：检查更新复用公共分发件（下载/逐卷校验/合并/解压/自检全现成），不另写第二套下载器。
+// 检查更新复用公共分发件（下载/逐卷校验/合并/解压/自检全现成），不另写第二套下载器。
 //   为什么不复用 udl-engine-installer：那个是「客户已经把分卷下好放在本机某目录」的半自动收尾，
 //   它没有网络能力；拉远端这件事只能走 engine-installer。
 const kit = require('./engine-installer');
@@ -254,7 +254,7 @@ async function probe() {
 
   // 清单里的 {root} ＝ 安装基座 %LOCALAPPDATA%\DaNiuAI\engine —— 与 engine-installer.js 的
   //   resolveRoot() 严格一致。绝不能拿「引擎子目录(...\engine\udl\vX)」去替换，
-  //   否则 {root}/udl/v1.0.0 会被拼成 ...\udl\v2.1.0.9/udl/v1.0.0 这种鬼路径（本轮踩过）。
+  //   否则 {root}/udl/v1.0.0 会被拼成 ...\udl\v2.1.0.9/udl/v1.0.0 这种鬼路径（本次踩过）。
   const envBase = resolveEngineBase();            // ...\DaNiuAI\engine\udl
   const installBase = path.dirname(envBase);      // ...\DaNiuAI\engine          ← {root}
   const targetRoot = String(f0.to || '')
@@ -283,7 +283,7 @@ async function probe() {
   // 磁盘判据：清单要求的是峰值（解压后 + 合并中间件），不是长期占用
   const diskNeedBytes = Number((mf.requires && mf.requires.disk_mb) || 0) * 1024 * 1024;
   // ⚠️ ok 只能表示「读没读到」，够不够另用 enough。早期版本把 ok 覆盖成「够不够」，
-  //   结果空间不足被页面当成「读取失败」（本轮踩过）。
+  //   结果空间不足被页面当成「读取失败」（本次踩过）。
   const diskEnough = dk.ok ? dk.freeBytes >= diskNeedBytes : null;
 
   return {
@@ -407,11 +407,11 @@ function closeGuide() {
 
 function isOpen() { return !!(_win && !_win.isDestroyed()); }
 
-// ================================================================ 检查更新（C.303）
+// ================================================================ 检查更新
 //
-// 老板口径（2026-11-04 03:14）：「客户端加『检查更新』自己拉」。授权见台账 G-20261104-031450 起四条。
+// 设计要求：「客户端加『检查更新』自己拉」；具体实现见本模块的更新检查逻辑。
 //
-// 三条从真机实测换来的硬约束（实测过程记在 .workbuddy/memory/2026-11-04.md）：
+// 三条从真机实测换来的硬约束（实测过程记在：
 //   ① 解到已存在目录＝覆盖，旧目录里多出来的文件原样保留 ⇒ 热更包只带改动文件就够，不必先删目录；
 //   ② 引擎在跑时 main.pyd / env 下的 dll 被系统映射锁死，tar 必报 Permission denied；
 //   ③ tar 失败**不回滚** —— 已经把排在前面、没被锁的文件改成新版了，退出码才是 1。
@@ -549,7 +549,7 @@ function updateSource() {
 
 /** 真测「文件是不是被占用」。
  *  为什么不能只看 udl-bridge.status().alive：那只认得「壳自己起的那个进程」，
- *  客户用别的方式起的引擎它一无所知，于是闸门形同虚设。
+ *  客户用别的方式起的引擎它一无所知，于是前置检查形同虚设。
  *  这里直接对已知会被映射的文件开一次写句柄 —— 被映射的文件开写必失败（EBUSY/EPERM），
  *  这是唯一不依赖「谁起的进程」的判据。 */
 function probeLock(targetDir) {
@@ -738,7 +738,7 @@ async function runApply() {
       return;
     }
 
-    // ---- 闸门一：引擎在跑就拦住 ----
+    // ---- 前置检查一：引擎在跑就拦住 ----
     //   udl-bridge 只认得壳自己起的进程，所以两条判据都要过：
     //   进程活着 / 或者关键文件开不了写句柄（客户用别的方式起的引擎也能被抓到）
     const locked = probeLock(targetDir);
@@ -949,7 +949,7 @@ function register(ipc, log, deps) {
     catch (e) { return { ok: false, reason: String(e && e.message || e) }; }
   });
 
-  // ---------- 检查更新（C.303）----------
+  // ---------- 检查更新----------
   //   三条通道：查（只读远端清单，不下包）、装（起后台任务立刻返回）、查进度（页面轮询）。
   //   为什么进度还是轮询而不是事件通道：与 install-* 那三条保持一致，
   //   向导 preload 的安全边界就是「只有 invoke、没有事件订阅」，不为一条进度条破掉它。
@@ -984,7 +984,7 @@ module.exports = {
   listVersionDirs,
   pickPython,
   manifestPath,
-  // C.303 检查更新（导出是为了能在无头环境里直接跑，不必真开窗）
+  // 检查更新（导出是为了能在无头环境里直接跑，不必真开窗）
   checkUpdate,
   applyUpdate,
   updateStatus,
