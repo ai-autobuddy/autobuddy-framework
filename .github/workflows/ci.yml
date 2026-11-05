@@ -54,19 +54,40 @@ jobs:
         run: |
           node scripts/serve.js &
           pid=$!
+
+          ready=0
           for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:5180/health > /tmp/health.json 2>/dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:5180/health > .ci-health.json 2>/dev/null; then
+              ready=1
+              break
+            fi
             sleep 0.5
           done
-          echo "--- /health ---"; cat /tmp/health.json; echo
-          grep -q '"ok":true' /tmp/health.json
+          if [ "$ready" != "1" ]; then
+            echo "::error::服务未在 10 秒内就绪"
+            kill "$pid" 2>/dev/null || true
+            exit 1
+          fi
+
+          echo "--- /health ---"
+          cat .ci-health.json
+          echo
+          node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync('.ci-health.json','utf8'));
+            if (j.ok !== true) { console.error('ok 不为 true'); process.exit(1); }
+            if (j.version !== '0.1.0') { console.error('version 不符：' + j.version); process.exit(1); }
+            console.log('health OK: ' + j.name + ' ' + j.version + ' ' + j.status);"
+
           echo "--- /v1/docs ---"
-          curl -fsS http://127.0.0.1:5180/v1/docs > /tmp/docs.json
-          grep -q '/health' /tmp/docs.json
+          curl -fsS http://127.0.0.1:5180/v1/docs > .ci-docs.json
+          node -e "const fs=require('fs'); const s=fs.readFileSync('.ci-docs.json','utf8');
+            if (!s.includes('/health') || !s.includes('/v1/docs')) { console.error('docs 未列出两个端点'); process.exit(1); }
+            console.log('docs OK');"
+
           echo "--- 随机路径应为 404 ---"
           code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5180/__no_such_path__)
           echo "status=$code"
           kill "$pid" 2>/dev/null || true
+          rm -f .ci-health.json .ci-docs.json
           test "$code" = "404"
 
   hygiene:
