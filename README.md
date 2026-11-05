@@ -105,9 +105,18 @@
 | --- | --- |
 | 🌐 **官网** | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
 | 🖥️ **网页版真实体验** | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
+| 🧩 **集成客户端演示版** | <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/client/</a> |
 | 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
+
+<p align="center">
+  <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">
+    <img src="docs/images/06-client-demo.png" alt="AutoBuddy 集成客户端演示版界面实拍" width="900" />
+  </a>
+</p>
+
+<p align="center"><sub>▲ <b>集成客户端演示版</b>：中枢调度下的完整客户端形态实拍（浅色主题）。点击图片即可进入 <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">www.daniu-ai.com/client/</a></sub></p>
 
 > 💡 **新标签打开**：按住 **Ctrl**（macOS 为 **⌘**）点击任意链接，可在新标签页打开，不离开本页。
 
