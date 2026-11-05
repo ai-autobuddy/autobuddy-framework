@@ -514,6 +514,8 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 | `examples/sample-tool-advisor/` | 6 字段 `SUB_META` 接入示例 | 1 |
 | `licenses/` | 第三方组件许可原文（含 JSZip 全文、Noto Sans SC OFL） | 9 份 |
 | `LICENSE` `NOTICE` `THIRD-PARTY-NOTICES.md` | Apache-2.0 正文、4(d) 声明、第三方署名清单 | 3 份 |
+| `CONTRIBUTING.md` `SECURITY.md` `CODE_OF_CONDUCT.md` `CHANGELOG.md` | 贡献指南、安全策略、行为准则、变更日志 | 4 份 |
+| `.github/` | Issue 三套模板、PR 模板、持续集成流水线、依赖自动更新 | 7 份 |
 
 △ **投影关系**：`core/` `server/` `web/src/` 是从唯一真源单向导出的副本，请勿直接在这些目录里做长期修改 —— 外部改动要先移植回真源，否则下次导出会被冲掉。根目录下的骨架文件（README / LICENSE / NOTICE / scripts / examples）不归投影管。
 
@@ -694,10 +696,23 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 
 ## 十四、参与共建
 
+### 📖 参与前先读这三份
+
+| 文档 | 什么时候读 | 内容 |
+| --- | --- | --- |
+| <a href="CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">`CONTRIBUTING.md`</a> | 只要你想提 Issue 或 PR | 仓库边界、代码风格（SPDX 头 / CommonJS / 2 空格）、提交信息规范、自检清单、不接受的内容 |
+| <a href="SECURITY.md" target="_blank" rel="noopener noreferrer">`SECURITY.md`</a> | 你发现了安全漏洞 | 走私密公告通道，不要开公开 Issue；含处理时限与范围界定 |
+| <a href="CODE_OF_CONDUCT.md" target="_blank" rel="noopener noreferrer">`CODE_OF_CONDUCT.md`</a> | 任何时候 | 参与本项目的言行底线与举报渠道 |
+
+变更记录见 <a href="CHANGELOG.md" target="_blank" rel="noopener noreferrer">`CHANGELOG.md`</a>；Issue 三套模板（缺陷 / 建议 / 提问）与 PR 模板已随仓库提供，提的时候按模板填即可。
+
+### ✅ 共建规则
+
 ・ 欢迎提交 Issue 反馈框架层问题，或提 PR 改进工程实现
 ・ 贡献前请先阅读 `THIRD-PARTY-NOTICES.md`；提交的代码采用 Apache-2.0 许可，请确保有权提交且不含第三方受限代码
 ・ 请勿在 PR 中引入子系统的业务实现、生产配置、密钥或客户数据
 ・ 修改 `core/` `server/` `web/src/` 前请注意[投影关系](#七仓库结构)，避免下次导出被冲掉
+・ 所有 PR 会经过持续集成：`npm run verify`、逐文件语法检查、骨架冒烟（起服务 → 探活 → 404）、行尾统一 LF、凭据特征扫描、门面文件完整性。**CI 全绿才合并**
 
 **常见问题**
 

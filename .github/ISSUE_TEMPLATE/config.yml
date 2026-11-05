@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 报告安全漏洞（私密）
+    url: https://github.com/ai-autobuddy/autobuddy-framework/security/advisories/new
+    about: 请勿开公开 Issue。走 GitHub 私密安全公告，细节只有维护者能看到。
+  - name: 先读贡献指南
+    url: https://github.com/ai-autobuddy/autobuddy-framework/blob/main/CONTRIBUTING.md
+    about: 说明这个仓库接受什么、不接受什么，以及代码风格与自检要求。
+  - name: 项目文档与白皮书
+    url: https://autobuddy.com.cn/
+    about: 框架能力、边界与商业口径的完整说明。

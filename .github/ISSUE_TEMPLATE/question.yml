@@ -1,0 +1,58 @@
+name: 使用提问
+description: 不知道怎么跑、怎么接、怎么配
+title: "[提问] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问前建议先过一遍 [README 第六章 · 快速开始](https://github.com/ai-autobuddy/autobuddy-framework#六快速开始)
+        与 [贡献指南](https://github.com/ai-autobuddy/autobuddy-framework/blob/main/CONTRIBUTING.md)。
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 你想做什么
+      description: 说清目标，比说清「卡在哪一步」更省事
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: 你已经试过什么
+      description: 看过哪些文档、执行过哪些命令、结果如何
+    validations:
+      required: true
+
+  - type: input
+    id: node-version
+    attributes:
+      label: Node.js 版本
+      placeholder: 例如 20.11.1
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统
+      placeholder: 例如 Windows 11 / macOS 14.5 / Ubuntu 22.04
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 其他补充
+      description: 相关配置、报错片段、你希望达成的最终形态
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已经读过快速开始与贡献指南
+          required: true
+        - label: 内容里不含密钥、内网地址、客户数据
+          required: true

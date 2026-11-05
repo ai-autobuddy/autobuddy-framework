@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 自检（Node ${{ matrix.node }}）
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['18', '20', '22']
+
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: 安装依赖
+        run: npm install --no-audit --no-fund
+
+      - name: 模块清单与许可头自检
+        run: npm run verify
+
+      - name: 逐文件语法检查
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            if ! node --check "$f"; then
+              echo "::error file=$f::语法检查失败"
+              fail=$((fail + 1))
+            fi
+          done < <(find core server scripts examples -name '*.js' -type f | sort)
+          echo "语法失败：$fail"
+          test "$fail" -eq 0
+
+      - name: 骨架冒烟（起服务 → 探活 → 404）
+        run: |
+          node scripts/serve.js &
+          pid=$!
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:5180/health > /tmp/health.json 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          echo "--- /health ---"; cat /tmp/health.json; echo
+          grep -q '"ok":true' /tmp/health.json
+          echo "--- /v1/docs ---"
+          curl -fsS http://127.0.0.1:5180/v1/docs > /tmp/docs.json
+          grep -q '/health' /tmp/docs.json
+          echo "--- 随机路径应为 404 ---"
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5180/__no_such_path__)
+          echo "status=$code"
+          kill "$pid" 2>/dev/null || true
+          test "$code" = "404"
+
+  hygiene:
+    name: 仓库卫生
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+
+      - name: 禁止入库的文件
+        run: |
+          bad=0
+          for p in node_modules build dist .DS_Store Thumbs.db; do
+            if [ -e "$p" ]; then echo "::error::不应入库：$p"; bad=1; fi
+          done
+          test "$bad" -eq 0
+
+      - name: 行尾统一 LF
+        run: |
+          bad=$(git ls-files --eol | awk '$1 ~ /i\/crlf/ {print $NF}' | wc -l)
+          echo "带 CRLF 入库的文件数：$bad"
+          git ls-files --eol | awk '$1 ~ /i\/crlf/ {print "  " $NF}'
+          test "$bad" -eq 0
+
+      - name: 凭据特征扫描
+        run: |
+          pat='(sk-[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+          if git grep -nEI "$pat" -- . ':!*.png' ':!*.jpg' ':!*.woff*' ':!*.ttf' ':!*.zip'; then
+            echo "::error::疑似凭据已入库"
+            exit 1
+          fi
+          echo "未发现疑似凭据"
+
+      - name: 文档必需的许可与门面文件
+        run: |
+          for f in LICENSE NOTICE README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md CHANGELOG.md THIRD-PARTY-NOTICES.md; do
+            test -s "$f" || { echo "::error file=$f::缺失或为空"; exit 1; }
+          done
+          echo "门面文件齐全"
