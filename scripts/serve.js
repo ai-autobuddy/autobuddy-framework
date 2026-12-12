@@ -13,7 +13,8 @@ const HOST = process.env.AB_FRAMEWORK_HOST || '127.0.0.1';
 
 const DOCS = {
   name: 'autobuddy-framework',
-  version: '0.1.0',
+  // 版本号唯一真源 = package.json，避免升版时这里忘改导致 /health 与包版本不一致
+  version: require('../package.json').version,
   status: 'skeleton',
   note: 'This is the first source-only batch. Business endpoints are not shipped yet.',
   available: [

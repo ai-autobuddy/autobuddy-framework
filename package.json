@@ -1,6 +1,6 @@
 {
   "name": "autobuddy-framework",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AutoBuddy Framework — a local-first BFF + agent runtime that hosts pluggable subsystem agents for a one-person-company AI workspace.",
   "license": "Apache-2.0",
   "private": false,

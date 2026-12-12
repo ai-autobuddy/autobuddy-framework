@@ -73,8 +73,9 @@ jobs:
           cat .ci-health.json
           echo
           node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync('.ci-health.json','utf8'));
+            const want = require('./package.json').version;
             if (j.ok !== true) { console.error('ok 不为 true'); process.exit(1); }
-            if (j.version !== '0.1.0') { console.error('version 不符：' + j.version); process.exit(1); }
+            if (j.version !== want) { console.error('version 不符：' + j.version + ' != ' + want); process.exit(1); }
             console.log('health OK: ' + j.name + ' ' + j.version + ' ' + j.status);"
 
           echo "--- /v1/docs ---"

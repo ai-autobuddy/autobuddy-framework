@@ -10,7 +10,7 @@
 <div align="center">
 
 <a href="LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.1.0-185FA5?style=flat-square" alt="Version" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.2.0-185FA5?style=flat-square" alt="Version" /></a>
 <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
 <a href="https://github.com/ai-autobuddy/autobuddy-framework/pulls" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square" alt="PRs welcome" /></a>
 <br/>
@@ -59,7 +59,7 @@
 | 🎯 定位 | 本地优先、可插拔的智能体宿主框架（框架层，不含子系统业务实现） |
 | 📜 许可 | Apache-2.0（商标与品牌资产不在授权范围内） |
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
-| 🔖 版本 | `v0.1.0` ・ 首批框架层源码开放 |
+| 🔖 版本 | `v0.2.0` ・ 安全加固 ＋ 框架层能力回流 |
 | 📦 当前批次 | 37 个核心模块 + 4 个真机可跑脚本 + 1 个接入示例 |
 | 🌐 官网 | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
 | 🖥️ 在线体验 | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
