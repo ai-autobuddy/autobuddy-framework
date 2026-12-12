@@ -72,6 +72,41 @@ const SKIP_DIRS = new Set(['node_modules', '.git', '.svn', '.hg', 'dist', 'build
   'target', 'out', '__pycache__', '.venv', 'venv', '.idea', '.vscode', 'coverage', '.cache',
   '$Recycle.Bin', 'System Volume Information', 'Windows', 'Program Files', 'Program Files (x86)']);
 
+// ---------- 凭据硬禁（读也必须拦） ----------
+// 为什么写也要有、读更必须有：
+//   · 写守的是「别把系统搞坏」，所以拦系统目录；
+//   · 读守的是「别把凭据送出去」，所以拦的是**长什么样**，不是长在哪 ——
+//     密钥文件可以出现在桌面、下载目录、项目根的任意一层，按目录拦一定漏。
+// 判定只看 basename（不区分大小写），不整路径匹配，避免误伤 data/.env.example 这类说明文件。
+const CRED_NAME_EXACT = new Set([
+  'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'id_rsa.pub', 'id_dsa.pub', 'id_ecdsa.pub', 'id_ed25519.pub',
+  '.netrc', '_netrc', '.pgpass', '.my.cnf', 'shadow', '.htpasswd',
+  'credentials', 'credentials.json', 'service-account.json', 'service_account.json',
+  'secrets.json', 'secret.json', 'keystore', 'keystore.json', 'wallet.dat',
+]);
+const CRED_NAME_RE = [
+  /^\.env(\.[\w-]+)?$/i,             // .env / .env.local / .env.production …
+  /\.(pem|key|p12|pfx|jks|keystore|ppk|asc|gpg)$/i,
+  /^(token|tokens|auth|authinfo|credential|credentials|secret|secrets|passwd|password|passwords|apikey|api-key|api_key)(\.[\w-]+)?$/i,
+  /\.(npmrc|pypirc|dockercfg)$/i,
+  /^\.aws$|^\.ssh$/i,
+];
+// 免检白名单：示例/模板类文件不含真凭据，拦了只会让「照文档配环境」这一步卡死
+const CRED_ALLOW_RE = /\.(example|sample|template|dist|md|mdx|txt|rst)$/i;
+
+function isCredentialFile(abs) {
+  const base = path.basename(abs);
+  if (!base) return false;
+  if (CRED_ALLOW_RE.test(base)) return false;
+  const low = base.toLowerCase();
+  if (CRED_NAME_EXACT.has(low)) return true;
+  for (const re of CRED_NAME_RE) { if (re.test(base)) return true; }
+  // 双扩展名兜底：my.env.bak / prod.key.old 这类改动过尾巴的
+  const stem = low.replace(/\.(bak|old|orig|tmp|copy|save|swp|~\d+|\d{8,14})$/, '');
+  if (stem !== low) return isCredentialFile(path.join(path.dirname(abs), stem));
+  return false;
+}
+
 // ---------- 路径守卫 ----------
 function blockDirs() {
   const out = [];
@@ -107,6 +142,13 @@ function pathGuard(rawPath, kind) {
   const abs = path.resolve(p);
   if (kind === 'write' && EXEC_EXT.test(abs)) {
     return { ok: false, code: 'EXEC_BLOCKED', msg: '这是可执行 / 驱动类文件（' + path.extname(abs) + '），写入接口不碰这类文件。文档、代码、表格、数据文件都可以写。' };
+  }
+  // 读写的共同底线：凭据类文件一律不碰（两个方向都拦，避免「读出来再传出去」）
+  if (isCredentialFile(abs)) {
+    return {
+      ok: false, code: 'CREDENTIAL_BLOCKED',
+      msg: '这是凭据 / 密钥类文件（' + path.basename(abs) + '），本机工具不读不写。需要配置请让客户本人操作。',
+    };
   }
   if (kind === 'write') {
     const low = abs.toLowerCase();
@@ -802,14 +844,70 @@ function runCommand(command, cwd, timeoutMs) {
       maxBuffer: 16 * 1024 * 1024,
       windowsHide: true,
       encoding: 'utf8',
-      env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '', NODE_OPTIONS: '' }),
+      // 环境变量白名单：只给「跑命令最小可用」的那一批。
+      //   原先整份 process.env 透传，等于把客户端自己的凭据（API Key、令牌、代理口令）
+      //   直接交给子进程 —— 子进程可能是 npm install 拉来的任意第三方脚本。
+      env: childEnv(),
     };
-    delete opts.env.ELECTRON_RUN_AS_NODE;
-    delete opts.env.NODE_OPTIONS;
     exec(command, opts, (err, stdout, stderr) => {
       resolve({ err, stdout: String(stdout || ''), stderr: String(stderr || ''), ms: Date.now() - t0 });
     });
   });
+}
+
+// 子进程环境白名单：PATH 家族 + 语言运行时 + 终端/临时目录 + 少量日常必需。
+//   · 不取整份 env；
+//   · 明确剔除 ELECTRON_RUN_AS_NODE / NODE_OPTIONS（可被注入预加载脚本）；
+//   · 名字里带 KEY / TOKEN / SECRET / PASSWORD / CREDENTIAL 的一律不放行，即使它在白名单模式里。
+const ENV_KEEP = [
+  'PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'windir', 'ComSpec', 'COMSPEC',
+  'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
+  'USERNAME', 'USER', 'LOGNAME', 'COMPUTERNAME', 'HOSTNAME', 'NUMBER_OF_PROCESSORS',
+  'OS', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'LANG', 'LC_ALL',
+  'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMW6432',
+  'PROGRAMFILES(X86)', 'COMMONPROGRAMFILES', 'PUBLIC', 'PSModulePath',
+  'NODE_PATH', 'NPM_CONFIG_PREFIX', 'JAVA_HOME', 'PYTHONIOENCODING', 'PYTHONUTF8',
+  'GIT_TERMINAL_PROMPT', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY',
+  'http_proxy', 'https_proxy', 'no_proxy', 'TERM', 'COLUMNS', 'LINES', 'SHELL',
+];
+const ENV_DENY_NAME = /(KEY|K3Y|TOKEN|SECRET|SECR3T|PASSW|PASSWORD|PASSWD|PWD|CREDENTIAL|COOKIE|SESSION|AUTH|PRIVATE|SALT|CERT|API[-_]?BASE|LICEN[SC]E[-_]?KEY)/i;
+const ENV_DENY_EXACT = new Set(['NODE_OPTIONS', 'ELECTRON_RUN_AS_NODE', 'ELECTRON_NO_ATTACH_CONSOLE',
+  'NODE_EXTRA_CA_CERTS', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'BASH_ENV', 'PROMPT_COMMAND',
+  'PS4', 'PYTHONSTARTUP', 'PYTHONPATH']);
+
+/**
+ * 命令里「像凭据」的变量引用：$TOKEN / ${OPENAI_API_KEY} / %OPENAI_API_KEY%
+ * 走白名单后子进程本来就看不到这些变量，但**报错信息与命令行本身会进对话与日志**，
+ * 所以这里提前拒，避免「明明拿不到值，却把名字摆出来试探」这种来回。
+ * 只拒「变量名像凭据」的引用，不动 $PATH / %TEMP% 这类正常用法。
+ */
+function credentialRefInCommand(cmd) {
+  const re = /\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?|%([A-Za-z_][A-Za-z0-9_]*)%/g;
+  let m;
+  while ((m = re.exec(cmd))) {
+    const name = m[1] || m[2] || '';
+    if (!name) continue;
+    if (ENV_DENY_NAME.test(name)) return name;
+  }
+  return '';
+}
+
+function childEnv() {
+  const out = {};
+  for (const k of ENV_KEEP) {
+    const v = process.env[k];
+    if (v === undefined) continue;
+    if (ENV_DENY_EXACT.has(k) || ENV_DENY_NAME.test(k)) continue;
+    out[k] = v;
+  }
+  // Windows 上缺 SystemRoot 会导致大量命令起不来，兜底补上（不含凭据）
+  if (process.platform === 'win32') {
+    if (!out.SystemRoot && !out.SYSTEMROOT) out.SystemRoot = process.env.SystemRoot || 'C:\\Windows';
+    if (!out.ComSpec && !out.COMSPEC) out.ComSpec = process.env.ComSpec || 'C:\\Windows\\System32\\cmd.exe';
+    if (!out.PATHEXT) out.PATHEXT = '.COM;.EXE;.BAT;.CMD';
+  }
+  out.GIT_TERMINAL_PROMPT = '0';   // 防止 git 卡在交互式要密码
+  return out;
 }
 
 async function execCommand(args) {
@@ -828,6 +926,11 @@ async function execCommand(args) {
     if (d.re.test(command)) {
       throw new Error('这条命令被安全策略拒绝：' + d.why + '。这属于不可逆的系统级破坏操作，本机执行接口不接管。');
     }
+  }
+  // 凭据引用闸：子进程已拿不到这些变量（环境白名单），这里再提前拒掉「像在探测凭据」的命令行
+  const credRef = credentialRefInCommand(command);
+  if (credRef) {
+    throw new Error('这条命令引用了凭据类环境变量（' + credRef + '）。子进程不继承任何密钥类变量，请改用别的方式完成任务。');
   }
   // 命令改哪些文件无法预知 ⇒ 执行前对整个工作目录做有界快照。
   //   有 cwd 扫 3 层；无 cwd（默认主目录）只扫顶层，避免把客户主目录整份复制。

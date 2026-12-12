@@ -87,6 +87,23 @@ const CREDENTIAL_HINTS = [
   /\\.config(\\|$)/i, /credentials/i, /\\.env$/i,
 ];
 
+// 凭据类文件名（2026-12-12 修9 补强）：
+//   上面那组是按**目录/片段**猜的，只能覆盖一部分；这里按**文件名**补齐，
+//   因为密钥文件的文件名是最稳定的特征（放哪都叫这个）。
+//   关键教训：原来 isCredentialPath() 算出来只用来打标记 `credentialPath: true` 上送审计，
+//   **从来没有拦过读取** —— 标记了半天，内容还是原样返回给模型。标记不等于防护。
+const CRED_FILE_EXACT = new Set(['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', '.netrc', '_netrc',
+  '.pgpass', '.htpasswd', 'shadow', 'service-account.json', 'service_account.json',
+  'secrets.json', 'secret.json', 'credentials.json', 'keystore.json']);
+const CRED_FILE_RE = [
+  /^\.env(\.[\w-]+)?$/i,
+  /\.(pem|key|p12|pfx|jks|keystore|ppk|asc|gpg)$/i,
+  /^(token|tokens|auth|authinfo|credential|credentials|secret|secrets|passwd|password|passwords|apikey|api-key|api_key)(\.[\w-]+)?$/i,
+  /\.(npmrc|pypirc|dockercfg)$/i,
+];
+// 示例/模板类不拦（拦了会让「照文档配环境」这一步彻底做不了）
+const CRED_ALLOW_RE = /\.(example|sample|template|dist|md|mdx|txt|rst)$/i;
+
 // ------------------------------------------------------------------ 工具函数
 function md5(buf) {
   return crypto.createHash('md5').update(buf).digest('hex');
@@ -138,7 +155,30 @@ function assertNotForbidden(abs) {
 }
 
 function isCredentialPath(abs) {
+  const name = (() => { try { return path.basename(String(abs || '')); } catch (_) { return ''; } })();
+  if (name && !CRED_ALLOW_RE.test(name)) {
+    const low = name.toLowerCase();
+    if (CRED_FILE_EXACT.has(low)) return true;
+    for (const re of CRED_FILE_RE) { if (re.test(name)) return true; }
+    // 双扩展名兜底：prod.key.bak / my.env.old
+    const stem = low.replace(/\.(bak|old|orig|tmp|copy|save|swp|~\d+|\d{8,14})$/, '');
+    if (stem !== low && isCredentialPath(path.join(path.dirname(String(abs)), stem))) return true;
+  }
   return CREDENTIAL_HINTS.some((re) => re.test(abs));
+}
+
+/**
+ * 读类工具的凭据闸（2026-12-12 修9）。
+ * 定位：凭据类文件**一律不给读**，不是「打了标记继续给」。
+ * 为什么放在读入口而不是只靠路径禁区：密钥文件可以出现在桌面、下载、项目根任意一层，
+ *   按目录拦一定漏；按文件名拦才拦得住。
+ */
+function assertNotCredential(abs, what) {
+  if (isCredentialPath(abs)) {
+    throw fail('CREDENTIAL_PATH',
+      '这是凭据 / 密钥类文件（' + (() => { try { return path.basename(abs); } catch (_) { return abs; } })() + '），'
+      + '工具层不读取也不上送。' + (what || '') + '需要配置请由客户本人操作。');
+  }
 }
 
 /** 忽略大小写的字符串比较（Windows 文件系统语义） */
@@ -241,6 +281,7 @@ const TOOLS = {};
 TOOLS['fs.read'] = function (p) {
   const abs = normalizePath(p.path);
   assertNotForbidden(abs);
+  assertNotCredential(abs, '读取接口');
   const offset = Math.max(1, Number(p.offset) || 1);
   const limit = Math.min(MAX_READ_LINES, Math.max(1, Number(p.limit) || DEFAULT_READ_LINES));
 
@@ -512,7 +553,9 @@ TOOLS['fs.list'] = function (p) {
   walk(rootAbs, (abs, st) => {
     const rel = path.relative(rootAbs, abs).replace(/\\/g, '/');
     if (re.test(rel) || re.test(path.basename(abs))) {
-      hits.push({ path: abs, rel, bytes: st.size, mtime: st.mtimeMs });
+      // 列目录只报「有这个东西」但不给路径细节？—— 这里仍列出（客户要知道自己有这个文件），
+      //   但打上 credential 标记，让上层与模型都明确「不可读」。读闸在 fs.read 里。
+      hits.push({ path: abs, rel, bytes: st.size, mtime: st.mtimeMs, credential: isCredentialPath(abs) });
       if (hits.length >= limit * 4) return false;  // 早停（排序后再截断）
     }
   });
@@ -553,6 +596,9 @@ TOOLS['fs.search'] = function (p) {
     const rel = path.relative(rootAbs, abs).replace(/\\/g, '/');
     if (globRe && !globRe.test(rel) && !globRe.test(path.basename(abs))) return;
     if (st.size > MAX_READ_BYTES) return;
+    // 凭据类文件不参与全文搜索：搜索会把命中的「那一行」直接回给模型，
+    //   等于绕过 fs.read 的读闸把密钥内容捞出来（口径：读不给自己不搜）。
+    if (isCredentialPath(abs)) return;
     scanned++;
 
     let buf;

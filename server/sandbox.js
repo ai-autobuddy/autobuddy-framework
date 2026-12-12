@@ -134,7 +134,34 @@ class SandboxHub {
   }
 
   // ---------- 内部：manifest 读写 ----------
-  _dir(cpId) { return path.join(this.root, cpId); }
+  /**
+   * cpId 合法性闸（唯一入口）。
+   * 为什么必须在这一层拦：`_dir()` 是 `path.join(root, cpId)`，cpId 一旦能带
+   * `..`（或绝对路径），join 会把它**整个跳出去**——`discard('../../..')` 就变成
+   * 对 root 之外的目录递归强删。cpId 来自调用方（任务/会话），不是可信常量，
+   * 所以只在拼路径处拦已经晚了，必须在最上游一次性判死。
+   * 取值口径：checkpoint id 由本模块自己生成，格式恒为 [a-z0-9_-]{1,64}，
+   *   收紧到这个字符集不会拒掉任何合法 id。
+   */
+  _assertId(cpId) {
+    const id = String(cpId == null ? '' : cpId);
+    if (!/^[a-z0-9_-]{1,64}$/i.test(id)) {
+      const e = new Error('checkpoint id 不合法：' + JSON.stringify(id).slice(0, 80));
+      e.code = 'SB_BAD_ID';
+      throw e;
+    }
+    // 双保险：拼出来的目录必须仍在 root 之下（防未来有人放宽上面的字符集）
+    const dir = path.resolve(this.root, id);
+    const base = path.resolve(this.root);
+    if (dir !== base && dir.indexOf(base + path.sep) !== 0) {
+      const e = new Error('checkpoint 目录越界：' + dir);
+      e.code = 'SB_BAD_ID';
+      throw e;
+    }
+    return { id, dir };
+  }
+
+  _dir(cpId) { return this._assertId(cpId).dir; }
 
   _fallbackManifest(ctx) {
     return {
@@ -160,6 +187,12 @@ class SandboxHub {
       if (m && m.id) { this._cache.set(cpId, m); return m; }
     } catch (_) {}
     return null;
+  }
+
+  // 外部传入的 id 一律先过闸：非法就当作「没有这个 checkpoint」，绝不抛到调用栈上
+  //   （对外接口的约定是「查不到就返回 null / ok:false」，不该因为入参脏而抛异常）
+  _safeLoad(cpId) {
+    try { return this._load(this._assertId(cpId).id); } catch (_) { return null; }
   }
 
   _save(m) {
@@ -347,7 +380,7 @@ class SandboxHub {
   }
 
   get(cpId) {
-    const m = this._load(String(cpId || ''));
+    const m = this._safeLoad(cpId);
     if (!m) return null;
     const entries = Object.keys(m.entries || {}).map((p) => ({
       path: p, kind: m.entries[p].kind, size: m.entries[p].size, via: m.entries[p].via || 'track',
@@ -359,7 +392,7 @@ class SandboxHub {
   // 口径：modify ⇒ 用 blob 覆盖回原状（回滚前先把「当前内容」存进 trash 当后悔药）
   //       create ⇒ 删掉（不硬删，移进 trash，客户还能捡回来）
   async rollback(cpId) {
-    const m = this._load(String(cpId || ''));
+    const m = this._safeLoad(cpId);
     if (!m) return { ok: false, error: 'checkpoint_not_found', restored: 0, removed: 0, failed: [] };
     const dir = this._dir(m.id);
     const trashDir = path.join(dir, 'trash');
@@ -426,13 +459,14 @@ class SandboxHub {
   }
 
   discard(cpId) {
-    const id = String(cpId || '');
+    let id;
     try {
+      id = this._assertId(cpId).id;     // 非法 id 在这里就被拒，绝不让 rmSync 拿到
       fs.rmSync(this._dir(id), { recursive: true, force: true });
       this._cache.delete(id);
       return { ok: true, cpId: id };
     } catch (e) {
-      return { ok: false, error: (e && e.message) || 'error' };
+      return { ok: false, cpId: id || String(cpId || ''), error: (e && e.message) || 'error', code: (e && e.code) || 'SB_ERR' };
     }
   }
 

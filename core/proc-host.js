@@ -58,7 +58,12 @@ function createProcHost(opts) {
   }
 
   // 渲染 manifest.launch：占位符 {detected} {prompt} {project} {secret:KEY}
-  function buildLaunch(m, probe, prompt, project) {
+  // 🔴 凭据绝不进命令行（2026-12-12 修7）：
+  //   Windows 上进程命令行对**同用户任意进程可见**（WMI Win32_Process.CommandLine / 任务管理器详细列），
+  //   把 {secret:OPENAI_API_KEY} 展开进 args，等于把密钥广播给机器上所有程序；
+  //   而且 args 还会被写进 meta.json 落盘，进一步扩大暴露面。
+  //   处理：这里**只登记名字**、不留值；真值在 run() 里改用环境变量注入子进程。
+  function buildLaunch(m, probe, prompt, project, secretNames) {
     const L = m.launch || {};
     const cmdRaw = L.cmd === '{detected}' || !L.cmd ? (probe.path || '') : expandVars(L.cmd);
     if (!cmdRaw) throw new Error('未探测到可执行路径');
@@ -66,9 +71,51 @@ function createProcHost(opts) {
       .replace(/\{detected\}/g, probe.path || '')
       .replace(/\{prompt\}/g, prompt || '')
       .replace(/\{project\}/g, project || '')
-      .replace(/\{secret:([A-Z0-9_]+)\}/gi, (_, k) => process.env[k] || '');
-    const args = Array.isArray(L.args) ? L.args.map(repl) : [];
+      .replace(/\{secret:([A-Z0-9_]+)\}/gi, (_, k) => {
+        // ② 命令行里只留一个占位，真值走环境变量（见 run 里的 buildSecretEnv）
+        if (secretNames) secretNames.add(String(k).toUpperCase());
+        return '';
+      });
+    const args = Array.isArray(L.args) ? L.args.map(repl).filter((a) => a !== '') : [];
     return { cmd: cmdRaw, args };
+  }
+
+  /**
+   * 把 {secret:KEY} 从「命令行」改成「子进程环境变量」。
+   * 兼容两种读法：原样 KEY 与 DN_SECRET_KEY 都放（有的工具只认自己的变量名）。
+   * 没有密钥时返回 process.env 的浅拷贝（行为与原实现一致）。
+   */
+  function buildSecretEnv(names) {
+    const env = Object.assign({}, process.env);
+    if (!names || !names.size) return env;
+    for (const k of names) {
+      const v = process.env[k];
+      if (v === undefined) continue;
+      env[k] = v;
+      env['DN_SECRET_' + k] = v;
+    }
+    return env;
+  }
+
+  // 脱敏：写进 meta.json / 日志 / 事件里的命令行，任何像密钥的片段都打码。
+  //   为什么还要这一步：即使改走环境变量，args 里也可能有客户自己拼进来的 token；
+  //   而 meta.json 是**长期留档**的，一旦落盘就再也收不回来。
+  const SECRET_ARG_PATTERNS = [
+    /(^|[\s"'=])(--?[A-Za-z0-9_-]*(?:key|token|secret|password|passwd|pwd|credential)[A-Za-z0-9_-]*)(=|\s+)(?:"[^"]*"|'[^']*'|\S+)/gi,
+    /\b(sk|pk|ghp|gho|ghs|xox[bap]|AKIA)[A-Za-z0-9_-]{12,}/g,
+    /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+    /([?&](?:key|token|access_token|api_key|apikey|secret|signature)=)[^&\s"']+/gi,
+  ];
+  function redactArg(v) {
+    let s = String(v == null ? '' : v);
+    s = s.replace(SECRET_ARG_PATTERNS[0], (_, pre, flag, eq) => pre + flag + eq + '***');
+    s = s.replace(SECRET_ARG_PATTERNS[1], (m) => m.slice(0, 6) + '***');
+    s = s.replace(SECRET_ARG_PATTERNS[2], (_, pre) => pre + ' ***');
+    s = s.replace(SECRET_ARG_PATTERNS[3], (_, pre) => pre + '***');
+    return s;
+  }
+  function redactArgs(list) {
+    return (Array.isArray(list) ? list : []).map(redactArg);
   }
 
   const api = {
@@ -91,7 +138,8 @@ function createProcHost(opts) {
       if (!prompt) throw new Error('任务内容为空');
       const project = t.project ? String(t.project) : null;
       const cwd = safeCwd(project);
-      const { cmd, args } = buildLaunch(m, probe, prompt, project);
+      const secretNames = new Set();
+      const { cmd, args } = buildLaunch(m, probe, prompt, project, secretNames);
       // prompt 走 stdin 的协议（stdinMode:'stdin'）则从 args 里去掉 {prompt} 已替换的项改喂 stdin
       const useStdin = m.protocol && m.protocol.stdinMode === 'stdin';
       const finalArgs = useStdin ? args.filter((a) => a !== prompt) : args;
@@ -115,23 +163,33 @@ function createProcHost(opts) {
         let resolved = null;
         try {
           const body = fs.readFileSync(cmd, 'utf8');
-          const m = body.match(/"%_prog%"\s+"([^"]+)"\s+%\*/);
-          if (m) {
-            const jsEntry = m[1].replace(/%dp0%/g, path.dirname(cmd).replace(/\\$/, ''));
+          const m2 = body.match(/"%_prog%"\s+"([^"]+)"\s+%\*/);
+          if (m2) {
+            const jsEntry = m2[1].replace(/%dp0%/g, path.dirname(cmd).replace(/\\$/, ''));
             if (fs.existsSync(jsEntry)) resolved = { exe: process.execPath, args: [jsEntry].concat(finalArgs) };
           }
         } catch (e) { /* 解析失败走兜底 */ }
         if (resolved) {
           exe = resolved.exe; exeArgs = resolved.args;
         } else {
-          exe = process.env.ComSpec || 'cmd.exe';
-          const inner = '"' + cmd + '"' + (finalArgs.length ? ' ' + finalArgs.map((a) => '"' + String(a).replace(/"/g, '\\"') + '"').join(' ') : '');
-          exeArgs = ['/d', '/s', '/c', '"' + inner + '"'];
-          emit('agent.delta', { taskId, agentId, warn: 'cmd-fallback' });
+          // 🔴 安全拒绝（原先这里是 cmd /c 拼字符串的兜底路径）：
+          //   cmd /s /c 收到的是**一整条命令字符串**，参数只能靠加引号"防空"。实测 Node 的
+          //   spawn 在 Windows 上不做 argv 转义，引号里再出现 " & | ^ % 就会跳出引号成为命令分隔符，
+          //   所以只把 " 转义成 \" 挡不住：一条带 & 的任务描述就能拼进第二条命令（命令注入）。
+          //   ⇒ 一律不拼：解析不到 node 入口就明确报错，让调用方改用 .exe 入口或装正规版本。
+          //   fail-closed 的成本是「个别老式 .cmd 得手工指定入口」，收益是这条注入面彻底消失。
+          const err = new Error(
+            '这个智能体是批处理启动器（' + path.basename(cmd) + '），但没能识别出它的 node 入口，'
+            + '为避免参数被当成命令执行，本机不接管该启动方式。'
+            + '请在「接管中心」改用可执行文件入口，或升级该工具到提供 .exe 的版本。'
+          );
+          err.code = 'CMD_LAUNCHER_UNSAFE';
+          emit('agent.error', { taskId, agentId, error: err.message, code: err.code });
+          throw err;
         }
       }
       const child = spawn(exe, exeArgs, {
-        cwd, env: process.env, windowsHide: true, shell: false,
+        cwd, env: buildSecretEnv(secretNames), windowsHide: true, shell: false,
       });
       const rec = { proc: child, agentId, startedAt, status: 'running', outFile, dir };
       runs.set(taskId, rec);
@@ -156,7 +214,7 @@ function createProcHost(opts) {
         clearTimeout(killer);
         rec.status = 'error';
         ws.end();
-        fs.writeFileSync(metaFile, JSON.stringify({ taskId, agentId, cmd, args: finalArgs, cwd, startedAt, endedAt: Date.now(), status: 'error', error: e.message }, null, 2));
+        fs.writeFileSync(metaFile, JSON.stringify({ taskId, agentId, cmd, args: redactArgs(finalArgs), secretEnv: [...secretNames], cwd, startedAt, endedAt: Date.now(), status: 'error', error: e.message }, null, 2));
         emit('agent.error', { taskId, agentId, error: e.message });
       });
       child.on('close', (code) => {
@@ -164,7 +222,7 @@ function createProcHost(opts) {
         if (rec.status === 'running') rec.status = code === 0 ? 'done' : 'error';
         ws.end();
         fs.writeFileSync(metaFile, JSON.stringify({
-          taskId, agentId, cmd, args: finalArgs, cwd, startedAt, endedAt: Date.now(),
+          taskId, agentId, cmd, args: redactArgs(finalArgs), secretEnv: [...secretNames], cwd, startedAt, endedAt: Date.now(),
           status: rec.status, exitCode: code, bytes: outLen,
         }, null, 2));
         emit(rec.status === 'done' ? 'agent.done' : 'agent.error', { taskId, agentId, status: rec.status, exitCode: code, bytes: outLen });

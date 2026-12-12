@@ -28,8 +28,45 @@ function _parseTags(v) {
   return _normTags(s.split(','));
 }
 
+/**
+ * 会话库落盘位置（2026-12-12 修9）
+ * 原先是 path.join(__dirname, 'sessions.db') —— 也就是**程序安装目录**。
+ * 三个问题：
+ *   ① 安装目录在 Windows 上常是 C:\Program Files\... 或只读介质（U 盘发行）⇒ 写不进去，
+ *      于是静默退化成内存/JSON，客户以为「会话丢了」；
+ *   ② 会话正文里必然有客户的提问内容，存进程序目录会被整目录备份/打包/上传带走；
+ *   ③ 升级覆盖安装时，旧会话库可能被安装器一并删掉。
+ * 正确位置是用户数据目录（各平台惯例位置），并按目录权限只给当前用户。
+ */
+function resolveDataDir() {
+  const fromEnv = process.env.BFF_DATA_DIR || process.env.AB_DATA_DIR;
+  if (fromEnv && String(fromEnv).trim()) return String(fromEnv).trim();
+  const home = (() => { try { return require('node:os').homedir(); } catch (_) { return ''; } })();
+  if (process.platform === 'win32') {
+    const base = process.env.APPDATA || (home ? path.join(home, 'AppData', 'Roaming') : '');
+    if (base) return path.join(base, 'DaNiuAI', 'AutoBuddy');
+    return path.join(home || '.', '.autobuddy');
+  }
+  if (process.platform === 'darwin') return path.join(home || '.', 'Library', 'Application Support', 'DaNiuAI', 'AutoBuddy');
+  const xdg = process.env.XDG_DATA_HOME || (home ? path.join(home, '.local', 'share') : '');
+  return path.join(xdg || '.', 'daniuai', 'autobuddy');
+}
+
+/** 目录建好并收紧权限（Windows 走 ACL 语义的 mode 参数是空操作，靠用户目录本身隔离） */
+function ensurePrivateDir(dir) {
+  try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch (_) {}
+  try { if (process.platform !== 'win32') fs.chmodSync(dir, 0o700); } catch (_) {}
+  return dir;
+}
+
 class SessionStore {
   constructor(dbPath) {
+    // 显式传入的路径优先（测试/多实例用）；没传就落到用户数据目录，绝不再往程序目录写
+    this.dataDir = null;
+    if (!dbPath) {
+      this.dataDir = ensurePrivateDir(resolveDataDir());
+      dbPath = path.join(this.dataDir, 'sessions.db');
+    }
     this.dbPath = dbPath || path.join(__dirname, 'sessions.db');
     this.db = null;
     this.useSqlite = false;
@@ -315,4 +352,4 @@ class SessionStore {
   }
 }
 
-module.exports = { SessionStore };
+module.exports = { SessionStore, resolveDataDir, ensurePrivateDir };

@@ -64,8 +64,86 @@ function ensureHttpUrl(u, what) {
   return pu;
 }
 
+// ---------- 出站地址闸（SSRF） ----------
+// 为什么要有：这一路的 URL 有三个来自**外部响应**，不是客户填的 ——
+//   ① 401 的 WWW-Authenticate 里的 resource_metadata（RFC 9728）
+//   ② 元数据里的 authorization_servers
+//   ③ 元数据里的 token_endpoint / registration_endpoint
+// 外部响应可被任意第三方伪造，任其取什么地址就去 fetch，等于把本机变成内网探针：
+//   http://127.0.0.1:6379 / http://169.254.169.254/latest/meta-data / http://192.168.x.x …
+// 口径：**只拦「本机 + 私网 + 链路本地 + 云元数据」，公网照常**。
+//   刻意不拦 localhost 的全部用法——客户自建的 MCP 服务就在本机，那是正当用途；
+//   但「外部响应把本机地址塞进来」这种才拦，所以拦点放在「外部来源的 URL」上（见 ensureExternalUrl）。
+function isPrivateHost(hostRaw) {
+  const h = String(hostRaw || '').trim().replace(/^\[|\]$/g, '').toLowerCase();
+  if (!h) return true;
+  if (h === 'localhost' || h.endsWith('.localhost') || h === 'localhost.localdomain') return true;
+  // IPv4
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const a = Number(m[1]); const b = Number(m[2]);
+    if (a === 0 || a === 10 || a === 127) return true;                  // 本网络 / 环回
+    if (a === 169 && b === 254) return true;                            // 链路本地（含 169.254.169.254 云元数据）
+    if (a === 172 && b >= 16 && b <= 31) return true;                   // 私网 B
+    if (a === 192 && b === 168) return true;                            // 私网 C
+    if (a === 100 && b >= 64 && b <= 127) return true;                  // CGNAT
+    if (a >= 224) return true;                                          // 组播 / 保留
+    return false;
+  }
+  // IPv6
+  if (h === '::' || h === '::1') return true;
+  if (/^f[cd][0-9a-f]{2}:/.test(h)) return true;                        // ULA fc00::/7
+  if (/^fe[89ab][0-9a-f]:/.test(h)) return true;                        // 链路本地 fe80::/10
+  // IPv4 映射地址 ::ffff:127.0.0.1 —— WHATWG URL 会把它规范化成 ::
+  //   ⇒ 可能见到两种写法：::ffff:7f00:1（十六进制）与 ::ffff:127.0.0.1（点分）。都要还原再判。
+  if (h.startsWith('::ffff:')) {
+    const rest = h.slice(7);
+    if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(rest)) return isPrivateHost(rest);
+    const hm = rest.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (hm) {
+      const hi = parseInt(hm[1], 16);
+      const lo = parseInt(hm[2], 16);
+      const v4 = [(hi >> 8) & 255, hi & 255, (lo >> 8) & 255, lo & 255].join('.');
+      return isPrivateHost(v4);
+    }
+    return true;   // 认不出的映射形式，按危险处理
+  }
+  // 云元数据常用别名
+  if (h === 'metadata.google.internal' || h === 'metadata') return true;
+  return false;
+}
+
+/**
+ * 外部来源的 URL 闸：http/https ＋ 主机不得落在私网。
+ * @param {string} u
+ * @param {string} what 报错时的中文名（「元数据地址」「授权服务器地址」…）
+ */
+function ensureExternalUrl(u, what) {
+  const pu = ensureHttpUrl(u, what);
+  if (isPrivateHost(pu.hostname)) {
+    const e = new Error(what + '指向本机或内网地址（' + pu.hostname + '），已拒绝访问。'
+      + '这个地址通常来自外部响应，自动跟随会把本机变成内网探针；如确需连接本机服务，请直接填端点地址。');
+    e.code = 'EXTERNAL_URL_PRIVATE';
+    throw e;
+  }
+  return pu;
+}
+
+/** fetchJson 的出站前置：所有走这一层的请求都过一遍地址闸（只拦私网，不区分来源） */
+function assertFetchable(url) {
+  const pu = ensureHttpUrl(url, '请求地址');
+  if (isPrivateHost(pu.hostname)) {
+    const e = new Error('拒绝访问本机 / 内网地址：' + pu.hostname);
+    e.code = 'EXTERNAL_URL_PRIVATE';
+    throw e;
+  }
+  return pu;
+}
+
 async function fetchJson(url, opts) {
   const o = opts || {};
+  // 出站地址闸：本机 / 私网 / 链路本地 / 云元数据一律不碰（SSRF）
+  if (o.allowPrivate !== true) assertFetchable(url);
   const ac = (typeof AbortController === 'function') ? new AbortController() : null;
   const timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) {} }, o.timeoutMs || HTTP_TIMEOUT_MS);
   try {
@@ -446,7 +524,12 @@ async function discoverProtectedResource(serverUrl, wwwAuthHeader, log) {
   const given = wa.params.resource_metadata || wa.params.resource_metadata_uri || '';
   const pu = ensureHttpUrl(serverUrl, 'MCP 端点地址');
   const cands = [];
-  if (given) cands.push(String(given));
+  // ① 来自 WWW-Authenticate 头 —— **外部来源**，必须过私网闸；不合格就跳过（不能让它把整轮发现带崩）
+  if (given) {
+    try { cands.push(ensureExternalUrl(String(given), '元数据地址（来自 401 响应）').href); }
+    catch (e) { L('401 头里的 resource_metadata 被拒：' + (e && e.message)); }
+  }
+  // ② RFC 9728 标准路径 —— 由**客户填的端点**推导，来源可信，放行（含本机自建服务）
   const origin = pu.origin;
   const pathPart = pu.pathname.replace(/\/+$/, '');
   // RFC 9728 §3：well-known 插在路径**前面**（/.well-known/oauth-protected-resource/<path>）
@@ -459,14 +542,22 @@ async function discoverProtectedResource(serverUrl, wwwAuthHeader, log) {
     if (!c || seen.has(c)) continue;
     seen.add(c);
     try {
-      const r = await fetchJson(c);
+      // 外部来源（元数据 body）推出来的地址 → 过私网闸
+      const r = await fetchJson(ensureExternalUrl(c, '受保护资源元数据地址').href);
       if (r.ok && r.json && typeof r.json === 'object') {
         const as = r.json.authorization_servers || r.json.authorization_server;
         const list = Array.isArray(as) ? as.filter((x) => typeof x === 'string' && x) : (as ? [String(as)] : []);
         if (list.length) {
+          // authorization_servers 也是外部给的 ⇒ 逐个过闸，只留公网地址
+          const safeList = [];
+          for (const item of list) {
+            try { safeList.push(ensureExternalUrl(item, '授权服务器地址').href); }
+            catch (e) { L('元数据里给的授权服务器地址被拒：' + (e && e.message)); }
+          }
+          if (!safeList.length) continue;   // 全是私网 ⇒ 这批作废，继续看下一个候选
           return {
             source: c,
-            authorizationServers: list,
+            authorizationServers: safeList,
             scopesSupported: Array.isArray(r.json.scopes_supported) ? r.json.scopes_supported : [],
             resource: String(r.json.resource || serverUrl),
             raw: r.json,
@@ -482,7 +573,8 @@ async function discoverProtectedResource(serverUrl, wwwAuthHeader, log) {
 
 async function discoverAuthServer(asUrl, log) {
   const L = log || function () {};
-  const pu = ensureHttpUrl(asUrl, '授权服务器地址');
+  // 上游已过私网闸；这里再兜一次（本函数也可能被别的路径直接调用）
+  const pu = ensureExternalUrl(asUrl, '授权服务器地址');
   const base = pu.origin;
   const root = pu.pathname.replace(/\/+$/, '');
   const cands = [
@@ -496,8 +588,18 @@ async function discoverAuthServer(asUrl, log) {
     if (seen.has(c)) continue;
     seen.add(c);
     try {
-      const r = await fetchJson(c);
+      // 候选地址拼自 origin（可信），但为稳妥仍过公网闸
+      const r = await fetchJson(ensureExternalUrl(c, '授权服务器元数据地址').href);
       if (r.ok && r.json && r.json.authorization_endpoint && r.json.token_endpoint) {
+        // 端点地址同样来自外部响应 ⇒ 过闸；有任何一个落到私网就整份作废
+        try {
+          ensureExternalUrl(r.json.authorization_endpoint, '授权端点');
+          ensureExternalUrl(r.json.token_endpoint, '令牌端点');
+          if (r.json.registration_endpoint) ensureExternalUrl(r.json.registration_endpoint, '注册端点');
+        } catch (e) {
+          L('授权服务器元数据里的端点被拒（' + c + '）：' + (e && e.message));
+          continue;
+        }
         return Object.assign({ _source: c }, r.json);
       }
     } catch (e) { L('授权服务器元数据探测失败 ' + c + '：' + (e && e.message)); }

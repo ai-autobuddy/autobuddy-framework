@@ -23,6 +23,31 @@ const https = require('https');
 
 const DEFAULT_MANIFEST_URL = 'https://daniu-ai.com/downloads/client-version.json';
 
+// ---------- 升级链出行闸 ----------
+// 升级包是要被**双击执行**的东西，这条链的地址与摘要必须比普通网络请求更严：
+//   ① 只认 https（http 能被中间人替换成任意 exe，摘要也在同一份清单里，一起改就全绕过）
+//   ② 清单必须给出 sha256 或 md5，**缺摘要一律拒绝**（原来缺摘要 = 直接放行）
+//   ③ 优先 sha256；只有 md5 时按「旧清单」放行但记警告，给服务端留升级窗口
+//   ④ 主机不得是本机/内网/云元数据（清单地址可被改配置，别让它变成内网探针）
+const PRIVATE_HOST_RE = /^(localhost|127\.|0\.0\.0\.0$|10\.|192\.168\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|\[?f[cd][0-9a-f]{2}:|\[?fe[89ab][0-9a-f]:|metadata\.google\.internal$)/i;
+
+function assertUpdatableUrl(raw, what) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch (_) { throw new Error((what || '地址') + '非法：' + raw); }
+  if (u.protocol !== 'https:') {
+    const e = new Error((what || '地址') + '必须是 https（当前 ' + u.protocol + '）。升级包要被直接执行，不允许走明文 http。');
+    e.code = 'UPDATE_INSECURE_URL';
+    throw e;
+  }
+  const h = String(u.hostname || '').toLowerCase();
+  if (PRIVATE_HOST_RE.test(h) || PRIVATE_HOST_RE.test(h.replace(/^\[|\]$/g, ''))) {
+    const e = new Error((what || '地址') + '指向本机或内网（' + h + '），已拒绝。');
+    e.code = 'UPDATE_PRIVATE_HOST';
+    throw e;
+  }
+  return u;
+}
+
 // 语义化版本比较：a > b 返回 1，相等 0，小于 -1。只比较数字段，忽略预发布标记。
 function cmpVersion(a, b) {
   const pa = String(a || '0').split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
@@ -79,7 +104,7 @@ function createUpdater(ctx) {
     let done = false;
     const finish = (err, data) => { if (done) return; done = true; cb(err, data); };
     let u;
-    try { u = new URL(url); } catch (e) { return finish(new Error('清单地址非法: ' + url)); }
+    try { u = assertUpdatableUrl(url, '清单地址'); } catch (e) { return finish(e); }
     const mod = u.protocol === 'http:' ? http : https;
     const req = mod.get({
       hostname: u.hostname,
@@ -91,7 +116,10 @@ function createUpdater(ctx) {
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && left > 0) {
         res.resume();
-        const next = new URL(res.headers.location, url).toString();
+        let next;
+        // 重定向也必须是 https：常见手法是「https 首跳 → 302 到 http → 明文下发"
+        try { next = assertUpdatableUrl(new URL(res.headers.location, url).toString(), '清单重定向地址').toString(); }
+        catch (e) { return finish(e); }
         return getJson(next, left - 1, cb);
       }
       if (res.statusCode !== 200) {
@@ -155,7 +183,18 @@ function createUpdater(ctx) {
       const url = String(j.downloadUrl);
       const version = String(j.version || '');
       const expectMd5 = String(j.md5 || '').toLowerCase();
+      const expectSha256 = String(j.sha256 || '').toLowerCase();
       const expectSize = Number(j.size) || 0;
+
+      // 出行前先把地址卡死：https + 非内网
+      try { assertUpdatableUrl(url, '安装包地址'); } catch (e) { return resolve({ ok: false, error: e.message }); }
+      // 没有摘要就不下载 —— 长度与内容都无法验证的包，双击就是赌博
+      if (!expectSha256 && !expectMd5) {
+        return resolve({ ok: false, error: '清单里既没有 sha256 也没有 md5，无法校验安装包完整性，已停止下载（请让发布方补上摘要字段）。' });
+      }
+      if (!expectSha256) {
+        log('WARN', '[UPDATE] 清单只有 md5，没有 sha256；本次按兼容口径放行，请尽快在清单里补 sha256');
+      }
 
       try { fs.mkdirSync(updateDir, { recursive: true }); } catch (_) {}
       const fileName = path.basename(new URL(url).pathname) || ('DaNiuAI-Setup-' + version + '.exe');
@@ -184,7 +223,7 @@ function createUpdater(ctx) {
 
       const start = (u, left) => {
         let parsed;
-        try { parsed = new URL(u); } catch (e) { return finish(new Error('下载地址非法')); }
+        try { parsed = assertUpdatableUrl(u, '下载地址'); } catch (e) { return finish(e); }
         const mod = parsed.protocol === 'http:' ? http : https;
         const req = mod.get({
           hostname: parsed.hostname,
@@ -195,7 +234,10 @@ function createUpdater(ctx) {
         }, (res) => {
           if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && left > 0) {
             res.resume();
-            return start(new URL(res.headers.location, u).toString(), left - 1);
+            let nx;
+            try { nx = assertUpdatableUrl(new URL(res.headers.location, u).toString(), '下载重定向地址').toString(); }
+            catch (e) { return finish(e); }
+            return start(nx, left - 1);
           }
           if (res.statusCode !== 200) {
             res.resume();
@@ -216,15 +258,27 @@ function createUpdater(ctx) {
           });
           res.on('end', () => {
             ws.end(() => {
-              // 校验 md5
+              // 校验：优先 sha256，其次 md5。两者都缺时前面已经拒了，走不到这里。
               let md5 = '';
+              let sha256 = '';
               try {
-                const h = crypto.createHash('md5');
-                h.update(fs.readFileSync(part));
-                md5 = h.digest('hex');
+                const buf = fs.readFileSync(part);
+                md5 = crypto.createHash('md5').update(buf).digest('hex');
+                sha256 = crypto.createHash('sha256').update(buf).digest('hex');
               } catch (e) { return finish(new Error('校验读取失败: ' + e.message)); }
-              if (expectMd5 && md5 !== expectMd5) {
+              if (expectSha256) {
+                if (sha256 !== expectSha256) {
+                  try { fs.unlinkSync(part); } catch (_) {}
+                  return finish(new Error('安装包校验不通过（sha256 ' + sha256.slice(0, 16) + '… ≠ 清单 ' + expectSha256.slice(0, 16) + '…），已丢弃'));
+                }
+              } else if (expectMd5 && md5 !== expectMd5) {
+                try { fs.unlinkSync(part); } catch (_) {}
                 return finish(new Error('安装包校验不通过（md5 ' + md5 + ' ≠ 清单 ' + expectMd5 + '），已丢弃'));
+              }
+              // 尺寸不符同样丢弃（清单给了 size 才判）
+              if (expectSize && received !== expectSize) {
+                try { fs.unlinkSync(part); } catch (_) {}
+                return finish(new Error('安装包大小不符（收到 ' + received + ' B，清单 ' + expectSize + ' B），已丢弃'));
               }
               try {
                 if (fs.existsSync(target)) fs.unlinkSync(target);
@@ -233,8 +287,8 @@ function createUpdater(ctx) {
               st.downloadedFile = target;
               st.downloadedVersion = version;
               try { if (ctx.setProgress) ctx.setProgress(-1); } catch (_) {}
-              log('INFO', '[UPDATE] 下载完成并通过校验: ' + target + ' (' + received + ' B, md5 ' + md5 + ')');
-              notify({ type: 'downloaded', file: target, version, size: received, md5 });
+              log('INFO', '[UPDATE] 下载完成并通过校验: ' + target + ' (' + received + ' B, ' + (expectSha256 ? 'sha256 ' + sha256.slice(0, 16) + '…' : 'md5 ' + md5) + ')');
+              notify({ type: 'downloaded', file: target, version, size: received, md5, sha256 });
               finish(null);
             });
           });
@@ -255,6 +309,22 @@ function createUpdater(ctx) {
     return new Promise((resolve) => {
       const f = st.downloadedFile;
       if (!f || !fs.existsSync(f)) return resolve({ ok: false, error: '没有已下载的安装包' });
+      // 🔴 执行前最后一道闸：只执行「本次下载目录里的文件」。
+      //   这条链一路把外部清单里的字符串变成要 double 执行的路径，必须在执行点再确认一次
+      //   —— 万一 st.downloadedFile 被别的路径写脏（或清单里的 fileName 带 ..），
+      //   也不能变成「任意路径执行」。规范化后必须仍在 updateDir 之下。
+      try {
+        const realFile = path.resolve(f);
+        const realDir = path.resolve(updateDir);
+        if (realFile !== realDir && realFile.indexOf(realDir + path.sep) !== 0) {
+          return resolve({ ok: false, error: '安装包路径越界（不在更新目录内），已拒绝执行：' + realFile });
+        }
+        if (!/\.(exe|msi)$/i.test(realFile)) {
+          return resolve({ ok: false, error: '安装包不是 .exe/.msi，已拒绝执行：' + path.basename(realFile) });
+        }
+      } catch (e) {
+        return resolve({ ok: false, error: '安装包路径校验失败：' + e.message });
+      }
       try {
         log('INFO', '[UPDATE] 启动安装器（静默）: ' + f);
         notify({ type: 'installing', file: f });

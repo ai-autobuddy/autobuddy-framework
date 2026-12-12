@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 // bff/audio-asr.js —— / P23 长音频转写（零第三方依赖，只用 Node 内置 fetch/FormData/Blob）
-// GW.184（2026-10-26）补正：说话人分离已打通，改走 SS-senseaudio-asr-pro ＋ 官方参数名。
+// 补正（2026-10-26）：说话人分离已打通，改走上游专用 ASR 模型 ＋ 官方参数名。
 //
 // ⚠️ 能力边界（2026-10-26 两轮实测，宁缺勿编）：
 //   ✔ 转写可用：网关 `POST /v1/audio/transcriptions`，response_format=verbose_json
@@ -23,7 +23,7 @@
 
 'use strict';
 
-// 上限口径（GW.184 实测）：上游对单个音频文件有 10 MB 硬限制，超了直接回
+// 上限口径（实测）：上游对单个音频文件有 10 MB 硬限制，超了直接回
 //   {"code":"invalid_request_error","message":"audio file size exceeds limit"}
 //   ⇒ 客户端提前在 9.5 MiB 处拦下并给出可执行提示，不让客户等到上游报错。
 //   （48 MB 那个旧上限是错的，11.8 MB 实测被上游拒收；文档同样写 ≤10MB）
@@ -83,7 +83,7 @@ function sniffFormat(buf) {
 function safeName(name, ext) {
   const raw = String(name || '').trim();
   // 先把扩展名单独摘出来：直接整体清洗会把中文一起清成下划线，
-  // 而剥掉开头下划线时又会把「.」一起吃掉，导致「双人对话.mp3」→「mp3.mp3」（GW.184 自测抓到的真 bug）
+  // 而剥掉开头下划线时又会把「.」一起吃掉，导致「双人对话.mp3」→「mp3.mp3」（自测抓到的真 bug）
   const m = /\.([A-Za-z0-9]{2,5})$/.exec(raw);
   const rawExt = m ? m[1].toLowerCase() : '';
   const stemRaw = m ? raw.slice(0, m.index) : raw;
@@ -110,7 +110,7 @@ function decodeAudio(audioBase64) {
 
 // 上游错误码 → 人话（保留 raw 供排查，不把上游原文直接甩给客户）
 // 历史：网关按 token 分组放渠道，客户自持 key（组 desk）原本调 SS-senseaudio-asr-* 会回
-//   503「No available channel for model … for desk」。GW.184 已建 ASR 专用渠道放通 desk /
+//   503「No available channel for model … for desk」。需由服务端为 ASR 单独建渠道并放通 desk /
 //   ab-auto / Automation / default 四组，该错误应只在渠道被停用或换组时出现。
 function upstreamMessage(status, data, raw) {
   const code = (data && (data.error && (data.error.code || data.error.type))) || '';

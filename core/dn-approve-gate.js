@@ -84,9 +84,54 @@ function normCmd(c) {
 }
 
 /**
- * 一个调用的身份：tool + 目标。
+ * 一个调用的身份：tool + 目标 + **参数指纹**。
  * 目标优先级：path > root > cmd > cwd（与策略层 toPolicyRequest 的口径一致，别各说各话）
+ *
+ * 🔴 为什么必须带参数指纹（2026-12-12 修8）：
+ *   原来 key = tool + 目标，**完全不含参数**。于是「本会话不再问」记的是：
+ *     写文件 D:\报告.md → 已批准
+ *   之后同一个路径、同样的 key、但 content 完全不同的写入，会被自动放行 ——
+ *   客户批的是「把这个内容写进去」，实际批准的是「今后对这个文件的任何写入」。
+ *   content 才是动作的实质，不参与身份判定等于把一次授权放大成无限次。
+ * 口径：把「动作性参数」（content/text/append/files/edits/args/env 之类）规范化后取 sha256 前 16 位。
+ *   只取动作性参数，不取 path/root/cmd/cwd（它们已在 target 里），否则同一目标反复算哈希。
+ *   参数完全没给（undefined）⇒ 退回旧行为（只按目标），保证纯查询类调用不被误伤。
  */
+const ACTION_PARAM_KEYS = ['content', 'text', 'append', 'files', 'edits', 'replacements', 'editsList',
+  'args', 'argv', 'env', 'input', 'stdin', 'body', 'data', 'patch', 'diff', 'newText', 'oldText'];
+
+function cryptoHash16(s) {
+  try {
+    // 懒加载：本模块要在纯 Node 里离线跑，但没必要为此在顶部多 require 一个模块
+    return require('crypto').createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
+  } catch (_) {
+    // 极端环境（crypto 不可用）也不放行：退化成「参数长度 + 首尾片段」的弱指纹，仍参与区分
+    const t = String(s);
+    return 'w' + t.length.toString(36) + ':' + t.slice(0, 8) + ':' + t.slice(-8);
+  }
+}
+
+/** 动作性参数的稳定指纹（空 ⇒ 返回空串，表示「这次调用没有动作参数」） */
+function actionFingerprint(p) {
+  const params = p || {};
+  const picked = {};
+  let any = false;
+  for (const k of ACTION_PARAM_KEYS) {
+    const v = params[k];
+    if (v === undefined || v === null) continue;
+    if (typeof v === 'string' && v === '') continue;
+    picked[k] = v;
+    any = true;
+  }
+  if (!any) return '';
+  let json;
+  try { json = JSON.stringify(picked, Object.keys(picked).sort()); }
+  catch (_) { json = String(picked); }
+  // 路径类参数已进 target；这里把 path 类归一化规则同样用在文本上（换行/空白差异不该改变身份）
+  json = json.replace(/\r\n/g, '\n');
+  return cryptoHash16(json);
+}
+
 function keyOf(method, params) {
   const tool = String(method || '').trim();
   if (!tool) throw mkErr('BAD_ARG', 'method 必须是非空字符串');
@@ -97,7 +142,11 @@ function keyOf(method, params) {
   else if (p.root !== undefined && p.root !== null && p.root !== '') { target = normTarget(p.root); kind = 'root'; }
   else if (p.cmd !== undefined && p.cmd !== null && p.cmd !== '') { target = normCmd(p.cmd); kind = 'cmd'; }
   else if (p.cwd !== undefined && p.cwd !== null && p.cwd !== '') { target = normTarget(p.cwd); kind = 'cwd'; }
-  return { key: tool + '|' + kind + '|' + target, tool, kind, target };
+  const fp = actionFingerprint(p);
+  return {
+    key: tool + '|' + kind + '|' + target + (fp ? '|#' + fp : ''),
+    tool, kind, target, fp,
+  };
 }
 
 /* ------------------------------------------- 远程审批（手机发起 · 电脑拍板）的会话身份 */
