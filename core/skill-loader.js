@@ -76,6 +76,9 @@ const SKILL_TOOL_MAP = {
   // ---- 删 ----
   'delete': 'fs.delete', 'delete_file': 'fs.delete', 'deletefile': 'fs.delete',
   'rm': 'fs.delete', 'remove': 'fs.delete', 'unlink': 'fs.delete',
+  // ---- 移动 / 改名 ----
+  'move': 'fs.move', 'mv': 'fs.move', 'move_file': 'fs.move',
+  'movefile': 'fs.move', 'rename': 'fs.move', 'relocate': 'fs.move',
   // ---- 执行命令 ----
   'bash': 'proc.exec', 'shell': 'proc.exec', 'sh': 'proc.exec', 'zsh': 'proc.exec',
   'powershell': 'proc.exec', 'pwsh': 'proc.exec', 'cmd': 'proc.exec',
@@ -258,8 +261,9 @@ function pickAllowed(data) {
 const TOOL_NAMES = (function () {
   const m = {
     'fs.read': 1, 'fs.list': 1, 'fs.search': 1, 'fs.write': 1,
-    'fs.edit': 1, 'fs.delete': 1, 'proc.exec': 1,
+    'fs.edit': 1, 'fs.delete': 1, 'fs.move': 1, 'proc.exec': 1,
     'proc.session': 1, 'proc.spawn': 1, 'proc.output': 1, 'proc.kill': 1,
+    'proc.tasks': 1,
   };
   Object.keys(SKILL_TOOL_MAP).forEach((k) => { m[SKILL_TOOL_MAP[k]] = 1; });
   return m;

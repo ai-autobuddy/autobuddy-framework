@@ -28,7 +28,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const BRIDGE_VERSION = '1.0.0';
+const BRIDGE_VERSION = '1.1.0';
 const DEFAULT_CALL_TIMEOUT_MS = 10 * 60 * 1000;   // 与 tool-host 内部 proc 超时同量级
 const MAX_PENDING = 64;                           // 并发上限，超了直接拒，不排队堆内存
 const MAX_RESTARTS = 3;                           // 60s 窗口内最多重启 3 次，防崩溃风暴
@@ -49,6 +49,7 @@ const state = {
   restarts: [],          // 时间戳数组
   calls: 0,
   errors: 0,
+  progressEvents: 0,
   spawnedAt: 0,
   lastExit: null,
   lastError: null,
@@ -104,6 +105,18 @@ function onLine(line) {
   const id = msg && msg.id;
   const p = pending.get(id);
   if (!p) return;                        // 已被超时/停止清掉，迟到响应直接丢弃
+
+  // 进度消息：长任务中途汇报，不走 resolve（结果只回一次）
+  if (msg.evt === 'progress') {
+    if (!p) return;                      // 已收尾或已超时 → 迟到进度直接丢弃
+    p.progressCount = (p.progressCount || 0) + 1;
+    state.progressEvents++;
+    if (typeof p.onProgress === 'function') {
+      try { p.onProgress(msg); } catch (_) { /* 回调炸了也绝不影响真正的结果 */ }
+    }
+    return;
+  }
+
   pending.delete(id);
   clearTimeout(p.timer);
   if (msg.ok) {
@@ -187,7 +200,9 @@ function ensureChild() {
  * 调一个工具。
  * @param {string} method  sys.ping / sys.caps / fs.read / fs.write / fs.edit / fs.list / fs.search / proc.exec
  * @param {object} params
- * @param {object} [opts]  { timeoutMs }
+ * @param {object} [opts]  { timeoutMs, onProgress }
+ * @param {Function} [opts.onProgress] 长任务进度回调，收到宿主中途上报的 evt:'progress' 消息。
+ *        只做「报活 / 进条」，不参与结果判定；回调抛异常会被吞掉，绝不影响真正的返回值。
  */
 function call(method, params, opts) {
   return new Promise((resolveRaw, rejectRaw) => {
@@ -213,6 +228,7 @@ function call(method, params, opts) {
     if (pending.size >= MAX_PENDING) return reject(mkErr('BUSY', '并发已满（' + pending.size + '），请稍后重试'));
 
     // —— 策略闸：deny/ask 在本地就拦，绝不送进 tool-host ——
+    //   未接线 ⇒ 默认拒绝（只放行 sys.* / meta.* 这类只读自省）。
     if (policyFn) {
       let pv;
       try {
@@ -236,18 +252,28 @@ function call(method, params, opts) {
         }));
       }
       lastDecision = pv || null;
+    } else if (!POLICYLESS_ALLOW_RE.test(method)) {
+      // fail-closed：没有策略函数 ⇒ 除只读自省外一律拒绝
+      state.errors++;
+      state.policyDenied++;
+      return reject(mkErr('POLICY_DENY',
+        '工具通道尚未接线授权策略，已按安全默认值拒绝（' + method + '）。只读自省类（sys.* / meta.*）不受影响。',
+        { method, policy: { decision: 'deny', reason: 'no-policy-attached' } }));
     }
 
     // —— 变更账本：写类工具先拍 checkpoint，收工后算 diff 落账 ——
     // 设计铁律：**记账失败绝不阻断工具调用**。账本坏了顶多少一条记录，
     //           要是让记账把写入拦住，那就成了"为了留证把活干砸"，本末倒置。
-    if (changesMod && WRITE_TOOLS[method] === true && params && typeof params.path === 'string' && params.path) {
-      try {
-        chId = changesMod.begin(params.path, { note: 'tool:' + method, tag: 'dn-tool' }).changeId;
-        state.changesBegun++;
-      } catch (_) {
-        state.changesFailed++;
-        chId = null;
+    if (changesMod && WRITE_TOOLS[method] === true) {
+      const _wt = writeTargetOf(method, params);
+      if (_wt) {
+        try {
+          chId = changesMod.begin(_wt, { note: 'tool:' + method, tag: 'dn-tool' }).changeId;
+          state.changesBegun++;
+        } catch (_) {
+          state.changesFailed++;
+          chId = null;
+        }
       }
     }
 
@@ -260,6 +286,7 @@ function call(method, params, opts) {
 
     const id = 'r' + (++state.seq).toString(36) + '-' + Date.now().toString(36);
     const timeoutMs = (opts && Number(opts.timeoutMs)) || DEFAULT_CALL_TIMEOUT_MS;
+    const onProgress = (opts && typeof opts.onProgress === 'function') ? opts.onProgress : null;
     const t0 = nowMs();
 
     const timer = setTimeout(() => {
@@ -269,7 +296,7 @@ function call(method, params, opts) {
       reject(mkErr('RPC_TIMEOUT', '工具调用超时 ' + timeoutMs + ' ms（' + method + '）', { method }));
     }, timeoutMs);
 
-    pending.set(id, { resolve, reject, timer, method, t0 });
+    pending.set(id, { resolve, reject, timer, method, t0, onProgress, progressCount: 0 });
     state.calls++;
 
     let line;
@@ -338,6 +365,7 @@ function stats() {
     pending: pending.size,
     calls: state.calls,
     errors: state.errors,
+    progressEvents: state.progressEvents,
     restarts: state.restarts.length,
     lastExit: state.lastExit,
     lastError: state.lastError,
@@ -353,10 +381,16 @@ function stats() {
 
 // ============================================================ 策略钩子
 // 设计要点：**桥不持策略，只持「策略函数」**。
-//   · 未注入策略 ⇒ 行为与完全一致（零回归）；
 //   · 注入后 ⇒ 每次 call 先问策略，deny/ask 一律在**本地进程**就拦掉，根本不会送到 tool-host。
-//   · main.js 只需一行 dnToolBridge.setPolicy((req) => policy.decide(req)) 即可完成接线（等授权）。
+//   · **未注入 ⇒ 默认拒绝（fail-closed）**：只放行只读的自省类方法（sys.* / meta.*）。
+//     为什么不能「未注入＝全放行」：桥是唯一把渲染进程请求送进宿主进程的通道，
+//     一旦 main.js 的接线因升级/异常缺失，"没策略"就退化成"任何页面脚本都能要 fs.read / proc.exec"。
+//     安全默认值必须是拒绝，而不是方便。
+//   · main.js 只需一行 dnToolBridge.setPolicy((req) => policy.decide(req)) 即可完成接线。
 let policyFn = null;
+
+// 未接线策略时仍放行的只读自省方法（不碰文件、不起进程、不读环境变量）
+const POLICYLESS_ALLOW_RE = /^(sys|meta)\.[a-z][a-z0-9]*$/i;
 
 function setPolicy(fn) {
   if (fn !== null && typeof fn !== 'function') throw mkErr('BAD_ARG', 'policy 必须是函数或 null');
@@ -375,7 +409,19 @@ function getPolicyInfo() {
 //   · main.js 接线（等授权）：dnToolBridge.setChanges(require('./dn-changes-main'));
 let changesMod = null;
 
-const WRITE_TOOLS = { 'fs.write': true, 'fs.edit': true, 'fs.delete': true };
+const WRITE_TOOLS = { 'fs.write': true, 'fs.edit': true, 'fs.delete': true, 'fs.move': true };
+
+/**
+ * 取「写类工具真正会改动的那个路径」。
+ * 为什么不只看 params.path：fs.move 改的是 src（目的地 dst 也要记账，但账本按源拍快照即可），
+ * 只认 path 会让移动操作绕过变更账本 —— 客户"文件不见了"却查不到任何记录。
+ */
+function writeTargetOf(method, params) {
+  const p = params || {};
+  if (typeof p.path === 'string' && p.path) return p.path;
+  if (method === 'fs.move' && typeof p.src === 'string' && p.src) return p.src;
+  return '';
+}
 
 function setChanges(mod) {
   if (mod !== null) {

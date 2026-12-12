@@ -22,6 +22,10 @@ class TaskBus {
     this.subIoCount = new Map();
     this.tasks = new Map();       // taskId -> { status, startedAt, sub, pool }
     this._seq = 0;
+    // 任务级超时：池位必须按时归还（默认 180s；0 = 不限）
+    // 原实现池位只在 .finally() 归还 ⇒ 任务永不返回则永不归还，8 个哑火任务即全机 IO 池瘫痪。
+    const tmo = (opts.taskTimeoutMs != null) ? Number(opts.taskTimeoutMs) : 180000;
+    this.taskTimeoutMs = (Number.isFinite(tmo) && tmo >= 0) ? tmo : 180000;
   }
 
   _tryDrain() {
@@ -35,18 +39,9 @@ class TaskBus {
       this.subCpuCount.set(t.sub, (this.subCpuCount.get(t.sub) || 0) + 1);
       t.status = 'running'; t.startedAt = Date.now();
       _pub('task.start', { id: t.id, sub: t.sub, pool: 'cpu', name: t.name });
-      Promise.resolve()
-        .then(t.fn)
-        .then((r) => { _pub('task.done', { id: t.id, sub: t.sub, pool: 'cpu', name: t.name, ok: true, ms: Date.now() - t.startedAt }); t.resolve({ ok: true, result: r }); })
-        .catch((e) => { _pub('task.done', { id: t.id, sub: t.sub, pool: 'cpu', name: t.name, ok: false, msg: e.message }); t.resolve({ ok: false, msg: e.message }); })
-        .finally(() => {
-          this.cpuRunning--;
-          this.subCpuCount.set(t.sub, Math.max(0, (this.subCpuCount.get(t.sub) || 1) - 1));
-          t.status = 'done';
-          this._tryDrain();
-        });
+      this._runOne(t, 'cpu');
     }
-    // IO 池（同构）
+    // IO 池（同构；执行体已抽成 _runOne，CPU/IO 不再各写一份）
     while (this.ioRunning < this.ioLimit && this.ioQueue.length) {
       const idx = this.ioQueue.findIndex((t) => (this.subIoCount.get(t.sub) || 0) < this.ioPerSub);
       if (idx < 0) break;
@@ -55,17 +50,53 @@ class TaskBus {
       this.subIoCount.set(t.sub, (this.subIoCount.get(t.sub) || 0) + 1);
       t.status = 'running'; t.startedAt = Date.now();
       _pub('task.start', { id: t.id, sub: t.sub, pool: 'io', name: t.name });
-      Promise.resolve()
-        .then(t.fn)
-        .then((r) => { _pub('task.done', { id: t.id, sub: t.sub, pool: 'io', name: t.name, ok: true, ms: Date.now() - t.startedAt }); t.resolve({ ok: true, result: r }); })
-        .catch((e) => { _pub('task.done', { id: t.id, sub: t.sub, pool: 'io', name: t.name, ok: false, msg: e.message }); t.resolve({ ok: false, msg: e.message }); })
-        .finally(() => {
-          this.ioRunning--;
-          this.subIoCount.set(t.sub, Math.max(0, (this.subIoCount.get(t.sub) || 1) - 1));
-          t.status = 'done';
-          this._tryDrain();
-        });
+      this._runOne(t, 'io');
     }
+  }
+
+  // 单个任务的执行与池位归还（CPU/IO 共用一套，池位「按时必还」）
+  // 三条出口都归还：正常返回 / 抛错 / 超时。_released 保证只归还一次（幂等）。
+  _runOne(t, poolName) {
+    const release = () => {
+      if (t._released) return;
+      t._released = true;
+      if (t._timer) { clearTimeout(t._timer); t._timer = null; }
+      if (poolName === 'cpu') {
+        this.cpuRunning--;
+        this.subCpuCount.set(t.sub, Math.max(0, (this.subCpuCount.get(t.sub) || 1) - 1));
+      } else {
+        this.ioRunning--;
+        this.subIoCount.set(t.sub, Math.max(0, (this.subIoCount.get(t.sub) || 1) - 1));
+      }
+      t.status = 'done';
+      this._tryDrain();
+    };
+
+    if (this.taskTimeoutMs > 0) {
+      t._timer = setTimeout(() => {
+        if (t._released) return;
+        const msg = `任务超时（>${this.taskTimeoutMs}ms）`;
+        _pub('task.timeout', { id: t.id, sub: t.sub, pool: poolName, name: t.name, timeoutMs: this.taskTimeoutMs });
+        t.resolve({ ok: false, msg, code: 'TASK_TIMEOUT', timeout: true });
+        release();   // 核心：超时也必须归还池位，否则池位永久泄漏
+      }, this.taskTimeoutMs);
+      if (t._timer.unref) t._timer.unref();
+    }
+
+    Promise.resolve()
+      .then(t.fn)
+      .then((r) => {
+        if (t._released) return;
+        _pub('task.done', { id: t.id, sub: t.sub, pool: poolName, name: t.name, ok: true, ms: Date.now() - t.startedAt });
+        t.resolve({ ok: true, result: r });
+        release();
+      })
+      .catch((e) => {
+        if (t._released) return;
+        _pub('task.done', { id: t.id, sub: t.sub, pool: poolName, name: t.name, ok: false, msg: e.message });
+        t.resolve({ ok: false, msg: e.message, code: (e && e.code) ? String(e.code) : '' });
+        release();
+      });
   }
 
   /**
@@ -81,6 +112,7 @@ class TaskBus {
       id: `T${++this._seq}`, sub: subId, pool, fn, name,
       status: 'queued', enqueuedAt: Date.now(),
       resolve: null,
+      _released: false, _timer: null,   // 池位归还守卫 + 超时句柄
     };
     const p = new Promise((res) => { t.resolve = res; });
     (pool === 'io' ? this.ioQueue : this.cpuQueue).push(t);

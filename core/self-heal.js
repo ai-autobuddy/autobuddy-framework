@@ -81,6 +81,30 @@ function _mainWc() {
   if (!win || win.isDestroyed()) return null;
   try { return win.webContents; } catch (_) { return null; }
 }
+
+// ---------- IPC 来源校验 ----------
+// 为什么必须有：preload 一旦被挂到子系统页 / 外部网页，任何渲染进程都能调 heal:selftest
+//   往主窗注入死循环、或调 heal:take 读回客户现场。把来源收窄到壳自身页面，是这两条路唯一的阀门。
+// 只认三类来源：主窗 / 提示条小窗 / 倒计时小窗。其余一律拒。
+function _isTrustedSender(e) {
+  try {
+    const s = e && e.sender;
+    if (!s) return false;
+    const mwc = _mainWc();
+    if (mwc && s === mwc) return true;
+    if (_barWin && !_barWin.isDestroyed() && _barWin.webContents && s === _barWin.webContents) return true;
+    if (state && state.countdownWin && !state.countdownWin.isDestroyed()
+        && state.countdownWin.webContents && s === state.countdownWin.webContents) return true;
+    return false;
+  } catch (_) { return false; }
+}
+
+/** 不通过时统一拒绝并留痕（handler 直接 return，on 只记日志不 return） */
+function _denySender(chan, e) {
+  let who = 'unknown';
+  try { who = (e && e.sender && e.sender.getURL && e.sender.getURL()) || 'unknown'; } catch (_) {}
+  _say('WARN', `拒绝 IPC ${chan}：来源不可信（${String(who).slice(0, 120)}）`);
+}
 function _keyOf(wc) {
   const mwc = _mainWc();
   if (mwc && wc === mwc) return 'shell';
@@ -746,10 +770,17 @@ function initSelfHeal(opts) {
     ipcMain.on('heal:beat', (e, page, draft) => {
       try { if (e.sender === _mainWc()) beat(page, draft); } catch (_) {}
     });
-    ipcMain.handle('heal:status', () => _statusObject());
-    ipcMain.handle('heal:take', () => { try { return takeHealState(); } catch (e) { return null; } });
+    ipcMain.handle('heal:status', (e) => {
+      if (!_isTrustedSender(e)) { _denySender('heal:status', e); return { ok: false, msg: 'forbidden' }; }
+      return _statusObject();
+    });
+    ipcMain.handle('heal:take', (e) => {
+      if (!_isTrustedSender(e)) { _denySender('heal:take', e); return null; }
+      try { return takeHealState(); } catch (_) { return null; }
+    });
     // 真机验收专用：真往主窗里注入一个死循环（只在本机验收用，不对外暴露入口）
-    ipcMain.handle('heal:selftest', (_e, kind) => {
+    ipcMain.handle('heal:selftest', (e, kind) => {
+      if (!_isTrustedSender(e)) { _denySender('heal:selftest', e); return { ok: false, msg: 'forbidden' }; }
       const mwc = _mainWc();
       if (!mwc) return { ok: false, msg: 'no main window' };
       const k = String(kind || 'loop');
@@ -776,10 +807,17 @@ function initSelfHeal(opts) {
     });
 
     // 提示条：由主进程开独立小窗（DOM 浮层盖不住 webview / WebContentsView，见 _barBounds 注释）
-    ipcMain.handle('heal:notice', (_e, o) => { try { return showNotice(o || {}); } catch (e) { return { ok: false, msg: e.message }; } });
-    ipcMain.handle('heal:notice-close', () => { _closeNotice(); return { ok: true }; });
+    ipcMain.handle('heal:notice', (e, o) => {
+      if (!_isTrustedSender(e)) { _denySender('heal:notice', e); return { ok: false, msg: 'forbidden' }; }
+      try { return showNotice(o || {}); } catch (err) { return { ok: false, msg: err.message }; }
+    });
+    ipcMain.handle('heal:notice-close', (e) => {
+      if (!_isTrustedSender(e)) { _denySender('heal:notice-close', e); return { ok: false, msg: 'forbidden' }; }
+      _closeNotice(); return { ok: true };
+    });
     // 提示条按钮：客户点了才动手（「给继续按钮，客户点了才重跑」）
-    ipcMain.on('heal:bar-action', (_e, action) => {
+    ipcMain.on('heal:bar-action', (e, action) => {
+      if (!_isTrustedSender(e)) { _denySender('heal:bar-action', e); return; }
       const a = String(action || '');
       const ctx = _barCtx || { pageId: '', kind: '' };
       _say('INFO', `提示条点击：${a}（页面 ${ctx.pageId || '—'}）`);

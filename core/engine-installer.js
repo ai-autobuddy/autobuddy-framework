@@ -28,6 +28,17 @@ function ensureDir(p) { try { fs.mkdirSync(p, { recursive: true }); } catch (_) 
 function statSize(p) { try { return fs.statSync(p).size; } catch (_) { return -1; } }
 function exists(p) { try { return fs.existsSync(p); } catch (_) { return false; } }
 
+// 中止闸：安装动辄几十 GB，客户点「取消」必须能真停下来，
+// 而不是等它把盘写满。所有长耗时环节（下载/分卷/解包）前置调用本函数。
+function throwIfAborted(sig, what) {
+  if (!sig || !sig.aborted) return;
+  const r = sig.reason;
+  const base = (r && r.message) ? r.message : (typeof r === 'string' ? r : '');
+  const e = new Error('aborted: ' + (what || '安装') + '已取消' + (base ? ('（' + base + '）') : ''));
+  e.code = 'INSTALL_ABORTED';
+  throw e;
+}
+
 function sha256File(p, onProgress) {
   return new Promise((resolve, reject) => {
     const h = crypto.createHash('sha256');
@@ -39,15 +50,45 @@ function sha256File(p, onProgress) {
   });
 }
 
-// 单文件下载，支持 Range 续传
-// opts.hash: 传入 crypto.createHash('sha256') 时边下边算（仅当从头下载才有效）
+// ---------- 下载与解包的安全闸 ----------
+// 这一路拿的是「引擎安装包」（动辄几个 GB、解压后直接进 PATH 被调用），比普通下载更危险：
+//   ① 地址必须 https，且主机不得是本机/内网/云元数据（URL 来自清单 JSON，清单可被伪造成内网探针）
+//   ② 清单里没给 sha256 就必须拒（原来没给摘要＝完全不校验，等于谁都能塞包）
+//   ③ 压缩包内条目不得带 .. 或绝对路径（tar 的 --strip-components 兜不住 ../ 穿越，
+//      实测会写到目标目录之外 —— 经典 zip-slip）
+const PRIVATE_HOST_RE = /^(localhost|127\.|0\.0\.0\.0$|10\.|192\.168\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|\[?f[cd][0-9a-f]{2}:|\[?fe[89ab][0-9a-f]:|metadata\.google\.internal$)/i;
+
+function assertHttpsPublicUrl(raw, what) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch (_) { throw new Error((what || '地址') + '非法：' + raw); }
+  if (u.protocol !== 'https:') {
+    const e = new Error((what || '地址') + '必须是 https（当前 ' + u.protocol + '），安装包不允许走明文 http。');
+    e.code = 'INSTALL_INSECURE_URL';
+    throw e;
+  }
+  const h = String(u.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (PRIVATE_HOST_RE.test(h)) {
+    const e = new Error((what || '地址') + '指向本机或内网（' + h + '），已拒绝。');
+    e.code = 'INSTALL_PRIVATE_HOST';
+    throw e;
+  }
+  return u;
+}
+
 function download(url, dest, opts) {
   const o = opts || {};
+  const sig = o.signal || null;            // 中止闸
   return new Promise((resolve, reject) => {
     const start = exists(dest) ? statSize(dest) : 0;
     let redirects = 0;
 
+    // 已取消 ⇒ 立刻失败，别再去发请求
+    if (sig && sig.aborted) { reject(new Error('aborted: 下载已取消')); return; }
+
     const go = (u) => {
+      // 每一跳都过 https ＋ 非内网闸（重定向同样可能把地址换掉）
+      try { assertHttpsPublicUrl(u, '下载地址'); } catch (e) { return reject(e); }
+      if (sig && sig.aborted) { return reject(new Error('aborted: 下载已取消')); }
       const mod = u.startsWith('https') ? https : http;
       const headers = { 'User-Agent': 'DaNiuAI-EngineInstaller/1.0' };
       if (start > 0) headers.Range = 'bytes=' + start + '-';
@@ -74,13 +115,25 @@ function download(url, dest, opts) {
           if (o.onProgress) o.onProgress(got, total);
         });
         res.pipe(ws);
-        ws.on('finish', () => resolve({ ok: true, bytes: got, total, hashed: !!useHash }));
+        ws.on('finish', () => {
+          if (onAbort && sig) { try { sig.removeEventListener('abort', onAbort); } catch (_) {} }
+          resolve({ ok: true, bytes: got, total, hashed: !!useHash });
+        });
         ws.on('error', reject);
         res.on('error', reject);
       });
       req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
       req.on('error', reject);
+      // 取消：掐断连接并关掉已开的写流，立即 reject（不留半截文件句柄）
+      if (sig) {
+        onAbort = () => {
+          try { req.destroy(new Error('aborted')); } catch (_) {}
+          reject(new Error('aborted: 下载已取消'));
+        };
+        sig.addEventListener('abort', onAbort, { once: true });
+      }
     };
+    let onAbort = null;
     go(url);
   });
 }
@@ -119,6 +172,7 @@ async function downloadParts(parts, opts) {
     const h = (startSize === 0 && part.sha256) ? crypto.createHash('sha256') : null;
     const r = await download(part.url, part.path, {
       hash: h,
+      signal: o.signal || null,
       onProgress: (n) => { got[i] = n; emit('downloading', part.name); },
     });
     got[i] = statSize(part.path);
@@ -184,6 +238,60 @@ async function downloadParts(parts, opts) {
 // tar 直接 SIGKILL，报一个看不懂的 tar_exit_null。改成 3 小时，并且超时要报得出原因。
 const TAR_TIMEOUT_MS = Number(process.env.DANIU_TAR_TIMEOUT_MS) || 3 * 3600 * 1000;
 
+/**
+ * 解包前先验条目：任何 `..` 穿越、绝对路径、盘符路径都直接拒。
+ * 为什么必须做：tar 的 --strip-components 只改"剥几层"，不拦 ../；
+ *   一个构造过的包可以把文件写到 dest 之外（zip-slip），而解出来的东西随后会被当成引擎调用。
+ * 做法：先 tar -tf 只列表不解包（几十万条目也就几十秒），逐条判；有问题整包拒，一个字节都不解。
+ * 兼容：条目以 ./ 开头、含空格、中文都正常；只判「是否可能越界」。
+ */
+async function assertArchiveSafe(archive, dest) {
+  const list = await new Promise((resolve, reject) => {
+    let child;
+    try { child = spawn(TAR_BIN, ['-tf', archive], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    catch (e) { return reject(e); }
+    let out = '';
+    let err = '';
+    let timedOut = false;
+    child.stdout.on('data', (d) => { if (out.length < 64 * 1024 * 1024) out += String(d); });
+    child.stderr.on('data', (d) => { if (err.length < 4000) err += String(d); });
+    const t = setTimeout(() => {
+      timedOut = true;
+      try { child.kill('SIGTERM'); } catch (_) {}
+      setTimeout(() => { try { child.kill('SIGKILL'); } catch (_) {} }, 5000);
+    }, 30 * 60 * 1000);
+    child.on('error', (e) => { clearTimeout(t); reject(e); });
+    child.on('close', (code) => {
+      clearTimeout(t);
+      if (timedOut) return reject(new Error('archive_list_timeout：列包超时被终止。'));
+      if (code !== 0) return reject(new Error('archive_list_failed(' + code + '): ' + err.slice(-300)));
+      resolve(out);
+    });
+  });
+
+  const base = path.resolve(dest);
+  const entries = list.split(/\r?\n/);
+  const bad = [];
+  for (const raw of entries) {
+    const name = String(raw || '').replace(/^\.\//, '').trim();
+    if (!name) continue;
+    // 绝对路径 / 盘符 / UNC：一律拒
+    if (/^[\\/]/.test(name) || /^[a-zA-Z]:[\\/]/.test(name) || /^\\\\/.test(name)) { bad.push(name); }
+    else if (name.split(/[\\/]/).indexOf('..') >= 0) { bad.push(name); }
+    else {
+      // 再兜一次：规范化后必须仍在 dest 之下
+      const abs = path.resolve(base, name);
+      if (abs !== base && abs.indexOf(base + path.sep) !== 0) bad.push(name);
+    }
+    if (bad.length >= 5) break;   // 够了，不必把几十万条全扫完
+  }
+  if (bad.length) {
+    const e = new Error('安装包里有越界条目（可以写到安装目录之外），已拒绝解压：' + bad.slice(0, 5).join(' , '));
+    e.code = 'ARCHIVE_TRAVERSAL';
+    throw e;
+  }
+}
+
 function runTar(args, timeoutMs) {
   return new Promise((resolve, reject) => {
     let child;
@@ -243,6 +351,7 @@ async function installFile(pkg, opts) {
   const o = opts || {};
   const engineRoot = o.engineRoot || o.root;   // 2026-11-02 公共件：两种叫法都认
   const onProgress = o.onProgress || function () {};
+  const sig = o.signal || null;                // 中止闸
   const work = path.join(engineRoot, '_install_tmp');
   ensureDir(work);
 
@@ -251,6 +360,23 @@ async function installFile(pkg, opts) {
     ? pkg.parts.map((x, i) => ({ index: i + 1, name: x.name, url: x.url, size: x.size, sha256: x.sha256, path: path.join(work, 'p' + (i + 1) + '_' + x.name) }))
     : [{ index: 1, name: pkg.file || (pkg.id + '.zip'), url: pkg.url, size: pkg.size, sha256: pkg.sha256, path: path.join(work, pkg.file || (pkg.id + '.zip')) }];
 
+  // ① 出行前先卡摘要：没有 sha256 的包一律不下
+  //   （原来是「有就校验、没有就跳过」= 不校验；安装包会被直接执行，不能有这个口子）
+  for (const p of parts) {
+    if (!p.sha256 || !/^[0-9a-f]{64}$/i.test(String(p.sha256).trim())) {
+      const e = new Error('清单里第 ' + p.index + ' 个文件（' + p.name + '）没有给出合法的 sha256，无法校验完整性，已停止安装。'
+        + '请让发布方在清单里补上 sha256 字段。');
+      e.code = 'INSTALL_NO_CHECKSUM';
+      throw e;
+    }
+  }
+  // 分卷清单若给了总指纹，也必须是合法 sha256
+  if (pkg.sha256 && !/^[0-9a-f]{64}$/i.test(String(pkg.sha256).trim())) {
+    const e = new Error('清单里的总 sha256 格式不合法，已停止安装。');
+    e.code = 'INSTALL_NO_CHECKSUM';
+    throw e;
+  }
+
   const totalBytes = parts.reduce((s, p) => s + (Number(p.size) || 0), 0);
 
   onProgress({ phase: 'downloading', id: pkg.id, percent: 0, transferred: 0, total: totalBytes, detail: '准备下载 ' + parts.length + ' 个文件' });
@@ -258,13 +384,16 @@ async function installFile(pkg, opts) {
   // ① 下载 + 逐卷校验
   // 分卷走并行（EOS 对单连接持续下载限速，串行实测仅 ~196 KB/s，并行 6 路 ~10.8 MB/s）；
   // 单文件包 parts.length === 1，并发数取 1，行为与原来完全一致。
+  throwIfAborted(sig, '下载');
   await downloadParts(parts, {
     id: pkg.id,
     concurrency: o.concurrency || (parts.length > 1 ? 4 : 1),
     onProgress: onProgress,
+    signal: sig,
   });
 
   // ② 分卷合并（边并边删）；单文件跳过
+  throwIfAborted(sig, '合并分卷');
   let archive = parts[0].path;
   if (parts.length > 1) {
     archive = path.join(work, pkg.file || (pkg.id + '.zip'));
@@ -285,6 +414,9 @@ async function installFile(pkg, opts) {
   ensureDir(dest);
   onProgress({ phase: 'extracting', id: pkg.id, percent: 99.4, transferred: totalBytes, total: totalBytes, detail: '解压到 ' + dest });
   const strip = Number((pkg.archive && pkg.archive.strip_components) || 0);
+  // 解包前先验条目（zip-slip 闸）：有问题整包拒，绝不开始解
+  throwIfAborted(sig, '解包');
+  await assertArchiveSafe(archive, dest);
   const tarArgs = ['-xf', archive, '-C', dest];
   if (strip > 0) tarArgs.push('--strip-components=' + strip);
   // 解压动辄几十分钟，不给心跳的话客户会以为进度条卡死在 99.4%。
@@ -572,6 +704,8 @@ async function installManifest(manifest, opts) {
 module.exports = {
   // 原有（签名不变，usv-native.js 等现有调用零改动）
   installFile, verifyInstalled, download, downloadParts, sha256File, mergeParts, TAR_BIN, TAR_TIMEOUT_MS,
+  // 安全闸（自测与上层复用）
+  assertHttpsPublicUrl, assertArchiveSafe,
   // 2026-11-02 公共分发件 subsystem-engine-kit
   resolveRoot, pickExisting, fetchManifest, hasPendingUrl, checkRequirements,
   verifyInstalledAsync, installManifest,
