@@ -552,13 +552,13 @@ async function _restorePage(page) {
       if (ok !== 'called') continue;
 
       // 自校验：主壳首屏兜底会 loadPage('welcome') 把我们顶回首页（真机踩过）。
-      //   判据必须分三种宿主，2026-11-02 真机踩到了第一种写法的坑：
-      //     ① webview 型（usv/udl/upush…）→ DOM 元素 id 是 page-<pid>，可见判据 rm-visible/visibility
-      //     ② iframe 型（welcome）        → DOM 元素 id 是 frame-<pid>，可见判据 display!=none
-      //     ③ view 型（AI超级员工广场 ai_staff_plaza…）→ 原生 WebContentsView，DOM 里【压根没有元素】，
+      //   判据必须分三种宿主（真机踩过第一种写法的坑）：
+      //     ① webview 型（多数子系统）→ DOM 元素 id 是 page-<pid>，可见判据 rm-visible/visibility
+      //     ② iframe 型（welcome）    → DOM 元素 id 是 frame-<pid>，可见判据 display!=none
+      //     ③ view 型（原生 WebContentsView 承载）→ DOM 里【压根没有元素】，
       //        只按容器显隐判会永远拿到空串 ⇒ 自愈成功也报失败、且再也不会重试（这次就是这个 bug）。
-      //        view 型唯一可靠判据是 document.title —— loadPage 无条件设 title = page.title + ' - DaNiu-AI'，
-      //        被首页兜底顶回来时 title 会变成「首页 - DaNiu-AI」，所以标题能分辨到底停在哪一页。
+      //        view 型唯一可靠判据是 document.title —— loadPage 无条件设 title = page.title + ' - <产品名>'，
+      //        被首页兜底顶回来时 title 会变成「首页 - <产品名>」，所以标题能分辨到底停在哪一页。
       const verifyExpr = _verifyPageExpr(pid);
       await _sleep(1500);
       let ok1 = false, ok2 = false;

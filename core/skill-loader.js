@@ -12,7 +12,7 @@
  *   tool-policy.js 头部第 19 行明写「第 ③ 闸（技能闸，allowed-tools 前缀收窄）属，
  *   本模块预留 hook 但暂不实现」——本文件就是补那个 hook 的数据来源。
  *   分开的好处：① 解析 frontmatter 要读磁盘，扔进策略层会让「判一次调用」变成 IO 操作，
- *   策略层就不再是可纯函数单测的东西了；② 技能格式将来会变（Claude Code / 各家 SKILL.md
+ *   策略层就不再是可纯函数单测的东西了；② 技能格式将来会变（各家 SKILL.md
  *   方言不一），改格式不该动裁决逻辑。
  *
  * 数据来源：
@@ -50,11 +50,11 @@ const ALLOWED_KEYS = ['allowed-tools', 'allowed_tools', 'allowedTools', 'allowed
 
 /**
  * 技能侧工具名 → 策略侧工具名（tool-policy.TOOL_VERB 的 key）。
- * 为什么需要这张表：技能作者写的是 Claude Code 那套通用名（Read / Grep / Bash），
+ * 为什么需要这张表：技能作者写的是业界通用名（Read / Grep / Bash），
  * 而策略层的工具名是我们自己的（fs.read / fs.search / proc.exec）。两边对不上，
  * 技能闸就没法判 —— 不映射就只能全放（等于没做）或全拒（等于废掉技能）。
  * 映射依据是**动作语义**，不是字面相似：Grep 是「在文件里搜内容」⇒ fs.search，
- * Glob 是「按名字找文件/列目录」⇒ fs.list，两者在 Claude Code 里就分得很清楚。
+ * Glob 是「按名字找文件/列目录」⇒ fs.list，两者语义上本就分得很清楚。
  */
 const SKILL_TOOL_MAP = {
   // ---- 读 ----

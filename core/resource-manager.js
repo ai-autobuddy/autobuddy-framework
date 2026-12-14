@@ -16,14 +16,13 @@ const path = require('path');
 let _host = null; try { _host = require('./subsystem-host'); } catch (_) { _host = null; }
 const fs = require('fs');
 
-// ===== 单一权威源（P3-② 统一注册表，2026-09-20）=====
-// 子系统清单以 dist/config/subsystems.json 为准（主壳菜单也从它派生），
+// ===== 单一权威源（P3-② 统一注册表）=====
+// 子系统清单以 dist/config/subsystems.json 为准（宿主菜单也从它派生），
 // 避免此处手工清单与 JSON 漂移导致新子系统漏注册 partition（熔断失效）。
-// 读不到 JSON 时回退到内置保底清单（含历史 20 条 + 后补 3 条）。
-const SUB_IDS_FALLBACK = ['welcome', 'ullm', 'upush', 'usv', 'udl', 'u-deepseek', 'uclaw',
-  'uhermes', 'u_chatgpt', 'u_claude', 'ai_staff_plaza', 'ugeo', 'ai-drama',
-  'aiCustomerService', 'aitoolnav', 'dashboard', 'plugin_system', 'aiedu',
-  'aitools', 'guide', 'superskills', 'daren-bd', 'log_viewer'];
+// 读不到 JSON 时回退到内置保底清单。下方为**示例形态**，接入方按自己的子系统 ID 替换。
+const SUB_IDS_FALLBACK = ['welcome', 'example-notes', 'example-shop', 'example-video',
+  'example-live', 'example-analytics', 'example-support', 'dashboard', 'plugin_system',
+  'guide', 'skills', 'log_viewer'];
 function loadSubIds() {
   try {
     const p = path.join(__dirname, 'dist', 'config', 'subsystems.json');

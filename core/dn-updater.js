@@ -21,7 +21,10 @@ const { spawn } = require('child_process');
 const http = require('http');
 const https = require('https');
 
-const DEFAULT_MANIFEST_URL = 'https://daniu-ai.com/downloads/client-version.json';
+// 升级清单地址。框架不绑定任何具体发布源：接入方在 createUpdater({ manifestUrl }) 里传入，
+//   或用环境变量 AB_MANIFEST_URL 指定。下列仅为格式示例（注释掉，不参与运行）。
+//   const mf = 'https://your-domain.example.com/downloads/client-version.json';
+const DEFAULT_MANIFEST_URL = process.env.AB_MANIFEST_URL || '';
 
 // ---------- 升级链出行闸 ----------
 // 升级包是要被**双击执行**的东西，这条链的地址与摘要必须比普通网络请求更严：
@@ -69,6 +72,11 @@ function createUpdater(ctx) {
   } = ctx;
 
   const manifest = manifestUrl || DEFAULT_MANIFEST_URL;
+  // 没有配置发布源就不检查更新（fail-closed）：宁可不动，也不要拿空地址去发请求。
+  //   接入方必须显式传入 manifestUrl 或设置 AB_MANIFEST_URL。
+  if (!manifest) {
+    if (typeof log === 'function') log('WARN', '[UPD] 未配置升级清单地址（manifestUrl / AB_MANIFEST_URL），更新检查已停用');
+  }
   const updateDir = path.join(dataDir, 'updates');
   const skipFile = path.join(dataDir, 'update-skip.json');
 
@@ -141,6 +149,7 @@ function createUpdater(ctx) {
   function check(opts) {
     const o = opts || {};
     return new Promise((resolve) => {
+      if (!manifest) return resolve({ ok: false, error: 'manifest-not-configured' });
       if (st.checking) return resolve({ ok: false, error: 'busy' });
       st.checking = true;
       st.error = '';

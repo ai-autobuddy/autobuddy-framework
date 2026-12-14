@@ -523,12 +523,12 @@ async function verifyInstalledAsync(manifest, engineRoot, opts) {
 }
 
 // ==================== 公共分发件 subsystem-engine-kit ====================
-// 2026-11-02 抽出：以下函数与具体子系统无关，任何「有个大引擎要装」的子系统都能直接用。
-// 短视频（usv）是第一个使用者；超级直播（udl）出包时直接复用，不再写第二份分发代码。
+// 抽出日期：2026-11-02。以下函数与具体子系统无关，任何「有个大引擎要装」的子系统都能直接用。
+// 短视频是第一个使用者；直播出包时直接复用，不再写第二份分发代码。
 //
 // 用法（三行接一个新子系统）：
 //   const kit = require('./engine-installer');
-//   const mf  = await kit.fetchManifest('https://www.daniu-ai.com/udl/engine/', 'udl-engine');
+//   const mf  = await kit.fetchManifest('https://your-domain.example.com/engine/', 'my-engine');
 //   await kit.installManifest(mf, { onProgress: (e) => send(e) });
 
 /** 探测引擎根目录。优先级：显式传入 → 环境变量 → LOCALAPPDATA → 家目录。
