@@ -60,7 +60,7 @@
 | 📜 许可 | Apache-2.0（商标与品牌资产不在授权范围内） |
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
 | 🔖 版本 | `v0.2.0` ・ 安全加固 ＋ 框架层能力回流 |
-| 📦 当前批次 | 37 个核心模块 + 4 个真机可跑脚本 + 1 个接入示例 |
+| 📦 当前批次 | 35 个核心模块 + 3 个真机可跑脚本 + 1 个接入示例 |
 | 🌐 官网 | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
 | 🖥️ 在线体验 | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
@@ -85,7 +85,7 @@
 | --- | --- |
 | 🧠 有 AI 智能体 / 垂直能力的团队 | 按 `SUB_META` 6 字段接入，立即获得调度、编排、通知、权限、多端分发 |
 | 🛠️ 想把 AI 能力嵌进自己产品的开发者 | 开放 API：只改一个 `base_url`，OpenAI SDK 直接可用 |
-| 📚 想读框架源码、提改进建议的工程师 | 37 个模块可读、可提 Issue、可提 PR |
+| 📚 想读框架源码、提改进建议的工程师 | 35 个模块可读、可提 Issue、可提 PR |
 | 🏢 关注数据主权的团队 | 零留存 + 四条自接存储通道，产物终点由自己指定 |
 
 ### 📑 ✨ 你会得到什么
@@ -235,7 +235,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 | 任务调度 | `core/scheduler.js`、`core/task-bus.js` | 定时 / 间隔 / 事件三类触发，任务原子落盘、重启自动恢复 |
 | 流程编排 | `core/orchestrator.js`、`server/orch-parse.js` | 多步骤依赖与条件分支，DAG 遍历带步数上限与环检测 |
 | 统一通知 | `core/notify-center.js`、`core/event-bus.js` | 多通道路由与事件发布订阅 |
-| 权限与确认 | `core/dn-approve-gate.js`、`core/security-guard.js` | 敏感操作二次确认、权限模式管理、输入消毒后再渲染 |
+| 权限与确认 | `core/dn-approve-gate.js`、`core/skill-loader.js`、`core/dn-changes-main.js` | 敏感操作二次确认（fail-closed）、技能级工具白名单收窄、每次判定留审计账 |
 | 多端分发 | `core/udl-engine-guide.js`、`server/shell-browse.js` | 桌面 / 网页 / 移动端状态同步与远程指挥 |
 | 能力引擎 | `server/local-tools.js`、`server/mcp-hub.js`、`server/mcp-protocol.js` | 本地能力注册、MCP 协议与授权闭环 |
 | 浏览器自动化 | `server/browser-driver.js`、`server/sandbox.js` | 自研 CDP 桥（零第三方浏览器库）、沙箱隔离 |
@@ -481,9 +481,10 @@ git clone https://github.com/ai-autobuddy/autobuddy-framework.git
 cd autobuddy-framework
 npm install
 
-npm run verify      # 只读自检：37 个模块 + SPDX 头 + 合规文件
+npm run verify      # 只读自检：35 个模块 + SPDX 头 + 合规文件
 npm start           # 最小服务骨架，默认 127.0.0.1:5180
 npm run example     # 打印一份 6 字段 SUB_META 示例并校验
+npm run example:bus # 可运行的最小宿主：任务总线并发与超时归还
 npm run build:web   # 前端投影构建钩子（当前批次如实报告占位状态）
 ```
 
@@ -495,9 +496,9 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 ```
 
 ▫ 端口可用 `AB_FRAMEWORK_PORT` 覆盖，监听地址可用 `AB_FRAMEWORK_HOST` 覆盖。
-▫ `npm run verify` 为真机可跑的只读自检，本机实测输出：`core/ 26 modules`、`server/ 11 modules`、`37 modules / 676 KB`、`OK`。
+▫ `npm run verify` 为真机可跑的只读自检，本机实测输出：`core/ 24 modules`、`server/ 11 modules`、`35 modules / 708 KB`、`OK`。
 
-**发布阶段说明**：本仓库处于「框架壳开源」的首批，公开的是**框架层核心模块源码**；`web/src/` 仍为占位，业务端点与完整运行时尚未随本批次开放。上述脚本是**真实可运行的最小骨架**，不是完整产品。可运行示例、接入文档与 CLI 脚手架按批次补齐（见[路线图](#十三路线图)）。
+**发布阶段说明**：本仓库处于「框架壳开源」的首批，公开的是**框架层核心模块源码**；`web/src/` 仍为占位，业务端点与完整运行时尚未随本批次开放。上述脚本是**真实可运行的最小骨架**，不是完整产品。接入文档见 [docs/integration-guide.md](docs/integration-guide.md)；CLI 脚手架按批次补齐（见[路线图](#十三路线图)）。
 
 ---
 
@@ -505,13 +506,15 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 
 | 路径 | 内容 | 数量 |
 | --- | --- | --- |
-| `core/` | 桌面主进程框架模块：宿主、调度、编排、通知、权限、自愈、更新 | 26 个 `.js` |
+| `core/` | 桌面主进程框架模块：宿主、调度、编排、通知、权限、自愈、更新 | 24 个 `.js` |
 | `server/` | 本地服务能力层：工具、MCP、浏览器驱动、沙箱、会话、ASR | 11 个 `.js` |
 | `web/src/` | 前端投影区（占位，按批次开放） | 占位 |
 | `scripts/serve.js` | 最小本地服务骨架：`/health` `/v1/docs` | 1 |
 | `scripts/verify.js` | 只读自检：模块、SPDX 头、合规文件 | 1 |
 | `scripts/build-web.js` | 前端投影构建钩子 | 1 |
 | `examples/sample-tool-advisor/` | 6 字段 `SUB_META` 接入示例 | 1 |
+| `examples/sample-minimal-host/` | 可运行的最小宿主：任务总线并发与超时归还 | 1 |
+| `docs/` | [文档索引](docs/README.md) ＋ [接入指南](docs/integration-guide.md) ＋ 实拍截图 | 2 篇 + 8 图 |
 | `licenses/` | 第三方组件许可原文（含 JSZip 全文、Noto Sans SC OFL） | 9 份 |
 | `LICENSE` `NOTICE` `THIRD-PARTY-NOTICES.md` | Apache-2.0 正文、4(d) 声明、第三方署名清单 | 3 份 |
 | `CONTRIBUTING.md` `SECURITY.md` `CODE_OF_CONDUCT.md` `CHANGELOG.md` | 贡献指南、安全策略、行为准则、变更日志 | 4 份 |
@@ -544,6 +547,17 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 | 数据留存 | 零留存 | 会话正文、文件、产物只落客户本机；服务器只存元数据 |
 
 > 数字随版本迭代只增不减；参数出处与变量名见白皮书附录 B.3.1–B.3.10。
+
+### 📌 哪些不属于框架层
+
+框架层的边界是「让智能体跑起来」的通用能力。以下两类**刻意留在框架之外**，本仓库不提供：
+
+| 类别 | 典型模块 | 为什么不在框架层 |
+| --- | --- | --- |
+| **商业授权与变现** | 试用版产物水印、许可状态裁决、品牌校验 | 这是每个产品自己的商业形态，与「框架能不能跑」无关。放进开源仓等于把授权判定条件公开，对任何采用者都没有好处 |
+| **宿主专属运营策略** | 反调试加固、环境完整性守护、具体子系统的业务实现 | 这类代码与特定发行形态强绑定，通用框架不需要也不该替接入方决定 |
+
+接入方若需要类似能力，在**自己的宿主项目**里实现即可 —— 框架提供的事件、宿主、工具桥接口都留有钩子，不必改动框架本身。
 
 ---
 
@@ -584,6 +598,8 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 3. **声明扩展点** —— 按需注册专家、技能、插件、知识库或自动化模板，框架自动纳入调度与分发体系。
 
 接入后自动获得：宿主生命周期保障 ・ 三类触发调度 ・ 流程编排 ・ 统一通知 ・ 权限与确认 ・ 多端分发 ・ 产物交付。
+
+> 📘 **完整分步指南见 [docs/integration-guide.md](docs/integration-guide.md)** —— 含五层接入顺序、每层最小代码、24 个模块的职责与依赖表、以及「什么该你自己写」的边界清单。下面这一节是速查版。
 
 ### 🏁 10.2 扩展点规范
 
@@ -685,7 +701,7 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 | 阶段 | 目标 | 状态 |
 | --- | --- | --- |
 | 阶段一 · 框架能力公开 | 公布框架技术参数与扩展点规范 | ✅ 已随白皮书 V5.0 完成 |
-| 阶段二 · 框架壳开源仓库开放 | 框架层代码开放可读、可提 Issue、可提 PR | 🟢 本仓库：37 个核心模块 + 可运行骨架已开放 |
+| 阶段二 · 框架壳开源仓库开放 | 框架层代码开放可读、可提 Issue、可提 PR | 🟢 本仓库：35 个核心模块 + 可运行骨架已开放 |
 | 阶段三 · 示例与接入文档补齐 | 接入指南、CLI 脚手架、更多可运行示例 | ○ 按批次推进（本批次已交付最小骨架与 1 个示例） |
 | 阶段四 · 首批智能体子系统集成共创 | 外部团队完成接入并在生态中公示 | ○ 时间待定 |
 | 阶段五 · 框架与生态共治 | 由社区共同演进框架标准 | ○ 时间待定 |

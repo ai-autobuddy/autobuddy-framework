@@ -11,7 +11,8 @@
     "start": "node scripts/serve.js",
     "verify": "node scripts/verify.js",
     "build:web": "node scripts/build-web.js",
-    "example": "node examples/sample-tool-advisor/index.js"
+    "example": "node examples/sample-tool-advisor/index.js",
+    "example:bus": "node examples/sample-minimal-host/index.js"
   },
   "dependencies": {
     "qrcode": "^1.5.4"
