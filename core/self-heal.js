@@ -6,7 +6,7 @@
 //   ① 壳卡死 / 子系统卡死都要有自愈，卡死多久没恢复就自动重启；
 //   ② 重启前先弹 3 秒倒计时提示（「先弹 3 秒倒计时提示再重启」）；
 //   ③ 熔断：30 分钟内同一对象最多重启 2 次（沿用原值）；
-//   ④ 重启后要能回现场，任务给「继续」按钮，客户点了才重跑（不自动重跑，防重复扣积分/重复推流）。
+//   ④ 重启后要能回现场，任务给「继续」按钮，用户点了才重跑（不自动重跑，防重复扣积分/重复推流）。
 //
 // 与既有能力的分工（不重复造轮子，也不互相打架）：
 //   - main.js  setupCrashRecovery：管**崩溃**（render-process-gone，进程没了）→ 1s 重载 ×3 次；
@@ -64,7 +64,7 @@ const fuseBook = new Map(); // key -> [ts...]
 const tracked = new Set();  // 已挂载监听的 webContents.id
 
 // 本机时间（YYYY-MM-DD HH:mm:ss）。绝对不能用 toISOString()：那是 UTC，
-//   会给客户显示成「00:11」而他的表是「08:11」—— 提示条上的时间必须是他自己的表。
+//   会给用户显示成「00:11」而他的表是「08:11」—— 提示条上的时间必须是他自己的表。
 function _nowTag() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
@@ -84,7 +84,7 @@ function _mainWc() {
 
 // ---------- IPC 来源校验 ----------
 // 为什么必须有：preload 一旦被挂到子系统页 / 外部网页，任何渲染进程都能调 heal:selftest
-//   往主窗注入死循环、或调 heal:take 读回客户现场。把来源收窄到壳自身页面，是这两条路唯一的阀门。
+//   往主窗注入死循环、或调 heal:take 读回用户现场。把来源收窄到壳自身页面，是这两条路唯一的阀门。
 // 只认三类来源：主窗 / 提示条小窗 / 倒计时小窗。其余一律拒。
 function _isTrustedSender(e) {
   try {
@@ -194,7 +194,7 @@ function takeHealState() {
     const raw = fs.readFileSync(p, 'utf8');
     fs.unlinkSync(p); // 只消费一次，避免每次启动都弹「上次异常」
     const obj = JSON.parse(raw);
-    // 太老的（>12h）当作历史垃圾，不打扰客户
+    // 太老的（>12h）当作历史垃圾，不打扰用户
     if (!obj || !obj.at || (Date.now() - obj.at) > 12 * 3600 * 1000) return null;
     return obj;
   } catch (e) { _say('WARN', '读回现场文件失败: ' + e.message); try { fs.unlinkSync(p); } catch (_) {} return null; }
@@ -390,7 +390,7 @@ function showNotice(o) {
   try {
     _barWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
     _barWin.once('ready-to-show', () => {
-      try { _placeBar(); _barWin.showInactive(); } catch (_) {}   // showInactive：不抢客户正在打字的焦点
+      try { _placeBar(); _barWin.showInactive(); } catch (_) {}   // showInactive：不抢用户正在打字的焦点
     });
   } catch (e) { _say('WARN', '提示条加载失败: ' + e.message); }
   _barWin.on('closed', () => { _barWin = null; });
@@ -454,7 +454,7 @@ async function _ladder(wc, key) {
   // 计数分两本账（2026-11-02 真机后修）：
   //   ① 阶梯账（本对象 30 分钟内跑了几轮自愈）—— 只作日志文字 + 防死循环兜底，**不挡重载**；
   //   ② 重启账（只数「重启壳」）—— 「30 分钟内同一对象最多重启 2 次」管的是这一本。
-  //   早前两本混成一本，后果是第 3 次卡死时连一次普通重载都被熔断挡掉：明明能救回来却直接不管客户了。
+  //   早前两本混成一本，后果是第 3 次卡死时连一次普通重载都被熔断挡掉：明明能救回来却直接不管用户了。
   const attempts = _recordHeal(_kLadder(key));
   if (attempts > LADDER_MAX) {
     _say('ERROR', `${label} 已熔断（30 分钟内已自愈 ${attempts - 1} 次），停止自动恢复，等人工处理`);
@@ -474,7 +474,7 @@ async function _ladder(wc, key) {
   //   为什么必须加：实测「主线程死循环」时 wc.reload() 根本发不下去（渲染进程不接命令），
   //   第 1 级必然失败。以前只能直接重启整个壳（窗口闪一下、BFF 重启、登录态重载），太重。
   //   forcefullyCrashRenderer 是把卡死的渲染进程**杀掉**，主进程与 BFF 完全不受影响，
-  //   相当于「只重启界面」——这才是客户要的「重启子系统」该有的粒度。
+  //   相当于「只重启界面」——这才是用户要的「重启子系统」该有的粒度。
   _say('WARN', `${label} 第 1 级未救回，第 2 级：强杀渲染进程并重载（不动主进程）`);
   try {
     if (wc && typeof wc.forcefullyCrashRenderer === 'function') wc.forcefullyCrashRenderer();
@@ -527,9 +527,9 @@ function _escalateToShellRestart(reason, detail) {
   return true;
 }
 
-// 重载 / 强杀救回后，把客户送回他原来那个页面。
+// 重载 / 强杀救回后，把用户送回他原来那个页面。
 //   为什么必须有：reload 等于重新加载整个 index.html，页面状态归零、直接跳回首页 ——
-//   客户正在用的子系统就「消失」了，自愈反而像 bug。这里等页面表就绪后补一次 loadPage。
+//   用户正在用的子系统就「消失」了，自愈反而像 bug。这里等页面表就绪后补一次 loadPage。
 //   注意：这是「尽力而为」，5xx 毫秒轮询窗口内没成功就算了（不阻塞后续流程、不抛错）。
 async function _restorePage(page) {
   const pid = String(page || '');
@@ -537,8 +537,8 @@ async function _restorePage(page) {
   const wc = _mainWc();
   if (!wc) return;
   // 窗口刻意做短（8 次 × 800ms ≈ 6.4 秒）：这段时间足够等主壳首屏兜底跑完并把页面抢回来，
-  //   又短到客户来不及在这期间主动切页 —— 所以不需要（也没法可靠地）判断「客户是否已自行切页」：
-  //   reload 之后心跳上报的页面本身就会回落到 welcome，拿它当判据会立刻误判成「客户切走了」。
+  //   又短到用户来不及在这期间主动切页 —— 所以不需要（也没法可靠地）判断「用户是否已自行切页」：
+  //   reload 之后心跳上报的页面本身就会回落到 welcome，拿它当判据会立刻误判成「用户切走了」。
   for (let i = 0; i < 8; i++) {
     await _sleep(800);
     try {
@@ -569,7 +569,7 @@ async function _restorePage(page) {
         try { ok2 = (await wc.executeJavaScript(verifyExpr, true)) === true; } catch (_) { ok2 = false; }
       }
       if (ok1 && ok2) {
-        // 顺带把菜单高亮也对上，否则客户看着像还在首页
+        // 顺带把菜单高亮也对上，否则用户看着像还在首页
         try {
           await wc.executeJavaScript(
             '(function(){try{var p=' + JSON.stringify(pid) + ';var a=document.querySelectorAll(".nav-item");' +
@@ -815,7 +815,7 @@ function initSelfHeal(opts) {
       if (!_isTrustedSender(e)) { _denySender('heal:notice-close', e); return { ok: false, msg: 'forbidden' }; }
       _closeNotice(); return { ok: true };
     });
-    // 提示条按钮：客户点了才动手（「给继续按钮，客户点了才重跑」）
+    // 提示条按钮：用户点了才动手（「给继续按钮，用户点了才重跑」）
     ipcMain.on('heal:bar-action', (e, action) => {
       if (!_isTrustedSender(e)) { _denySender('heal:bar-action', e); return; }
       const a = String(action || '');
@@ -825,7 +825,7 @@ function initSelfHeal(opts) {
       const wc = _mainWc();
       if (a === 'close') return;
       if (a === 'go') {
-        // 「继续」＝把客户原来那个子系统页面重新挂载一次，让后端在跑的任务重新接上前端
+        // 「继续」＝把用户原来那个子系统页面重新挂载一次，让后端在跑的任务重新接上前端
         //   不自动重跑任何产生费用的动作（不重复扣积分、不重复推流）—— 这条是约定：明确要求。
         if (ctx.pageId) { _restorePage(ctx.pageId); }
         else { try { if (wc) wc.reload(); } catch (_) {} }

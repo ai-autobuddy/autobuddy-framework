@@ -553,7 +553,7 @@ TOOLS['fs.list'] = function (p) {
   walk(rootAbs, (abs, st) => {
     const rel = path.relative(rootAbs, abs).replace(/\\/g, '/');
     if (re.test(rel) || re.test(path.basename(abs))) {
-      // 列目录只报「有这个东西」但不给路径细节？—— 这里仍列出（客户要知道自己有这个文件），
+      // 列目录只报「有这个东西」但不给路径细节？—— 这里仍列出（用户要知道自己有这个文件），
       //   但打上 credential 标记，让上层与模型都明确「不可读」。读闸在 fs.read 里。
       hits.push({ path: abs, rel, bytes: st.size, mtime: st.mtimeMs, credential: isCredentialPath(abs) });
       if (hits.length >= limit * 4) return false;  // 早停（排序后再截断）

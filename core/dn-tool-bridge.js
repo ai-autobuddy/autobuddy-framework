@@ -414,7 +414,7 @@ const WRITE_TOOLS = { 'fs.write': true, 'fs.edit': true, 'fs.delete': true, 'fs.
 /**
  * 取「写类工具真正会改动的那个路径」。
  * 为什么不只看 params.path：fs.move 改的是 src（目的地 dst 也要记账，但账本按源拍快照即可），
- * 只认 path 会让移动操作绕过变更账本 —— 客户"文件不见了"却查不到任何记录。
+ * 只认 path 会让移动操作绕过变更账本 —— 用户"文件不见了"却查不到任何记录。
  */
 function writeTargetOf(method, params) {
   const p = params || {};

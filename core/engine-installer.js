@@ -5,7 +5,7 @@
 // 为什么要重写：原来的 dnai-install.py 是 Python 写的，而客户机器上没有 Python，
 // 装引擎这件事本身不能依赖引擎。Electron 自带 Node，所以这里用 Node 重写。
 // 解压调 Windows 10 1803+ 自带的 tar.exe（bsdtar，通吃 zip / tar.gz / zip64），
-// 不引入任何第三方解压库，也就不需要客户额外装东西。
+// 不引入任何第三方解压库，也就不需要用户额外装东西。
 //
 // 与老版本相比的三处硬改进：
 //   ① **边下边并**：分卷下完立刻追加进目标文件并删掉该卷，
@@ -28,7 +28,7 @@ function ensureDir(p) { try { fs.mkdirSync(p, { recursive: true }); } catch (_) 
 function statSize(p) { try { return fs.statSync(p).size; } catch (_) { return -1; } }
 function exists(p) { try { return fs.existsSync(p); } catch (_) { return false; } }
 
-// 中止闸：安装动辄几十 GB，客户点「取消」必须能真停下来，
+// 中止闸：安装动辄几十 GB，用户点「取消」必须能真停下来，
 // 而不是等它把盘写满。所有长耗时环节（下载/分卷/解包）前置调用本函数。
 function throwIfAborted(sig, what) {
   if (!sig || !sig.aborted) return;
@@ -196,7 +196,7 @@ async function downloadParts(parts, opts) {
       }
       if (hex.toLowerCase() !== String(part.sha256).toLowerCase()) {
         // 坏卷必须删掉：否则下次续传会因本地文件已"完整"而直接跳过下载，
-        // 然后永远卡在同一个 sha256_mismatch 上，客户重试多少次都好不了。
+        // 然后永远卡在同一个 sha256_mismatch 上，用户重试多少次都好不了。
         try { fs.unlinkSync(part.path); } catch (_) {}
         throw new Error('sha256_mismatch:' + part.name);
       }
@@ -419,7 +419,7 @@ async function installFile(pkg, opts) {
   await assertArchiveSafe(archive, dest);
   const tarArgs = ['-xf', archive, '-C', dest];
   if (strip > 0) tarArgs.push('--strip-components=' + strip);
-  // 解压动辄几十分钟，不给心跳的话客户会以为进度条卡死在 99.4%。
+  // 解压动辄几十分钟，不给心跳的话用户会以为进度条卡死在 99.4%。
   // 只报已用时长，不去遍历目录统计大小（19 万文件的 stat 会跟解压抢 IO）。
   const tarT0 = Date.now();
   const beat = setInterval(() => {
@@ -602,7 +602,7 @@ function hasPendingUrl(pkg) {
 }
 
 /** 平台 / 磁盘要求检查。返回 { ok, items[] }。
- *  系统与架构不支持算致命（ok=false）；磁盘不够只 warn 不拦（客户可能换盘装）。 */
+ *  系统与架构不支持算致命（ok=false）；磁盘不够只 warn 不拦（用户可能换盘装）。 */
 function checkRequirements(manifest, opts) {
   const o = opts || {};
   const mf = manifest || {};

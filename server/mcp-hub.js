@@ -2,7 +2,7 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 // AutoBuddy MCP 中枢（· P0-1）
 // 职责：把 mcp-protocol 的「真协议连接」接进 BFF 现有工具生命周期的唯一胶水层。
-//   ① 读配置 ~/.autobuddy/mcp-servers.json（客户自助添加/停用，无需改代码）
+//   ① 读配置 ~/.autobuddy/mcp-servers.json（用户自助添加/停用，无需改代码）
 //   ② 并发连接已启用服务端 → initialize → tools/list → 注册进 TOOLS
 //   ③ 注册时同步四件事，缺一件都等于「接了但用不上」：
 //        ▪ TOOLS.push          模型才有机会看见这个工具
@@ -20,13 +20,13 @@ const crypto = require('node:crypto');
 const { McpConnection, toOpenAITool, isRiskyTool, safeToolName, sanitizeServerId } = require('./mcp-protocol');
 
 const MCP_CONFIG_VERSION = 1;
-const MCP_MAX_SERVERS = 24;        // 同时启用的服务端上限（防客户堆到爆内存）
+const MCP_MAX_SERVERS = 24;        // 同时启用的服务端上限（防用户堆到爆内存）
 const MCP_MAX_TOOLS_TOTAL = 120;   // MCP 工具总量上限（防工具面膨胀把上下文吃光）
 
 // 预置模板：只给「怎么填」的样板，不预置任何需要联网下载的东西
 // 两个字段专门给「手机端一键安装」用，桌面端 UI 不用它们：
 //   needsInput:true  → 模板里还有 <绝对目录>/<url>/<路径> 之类占位，**只有电脑端知道该填什么**，
-//                      手机端只能展示、不能一键装（装了也是错的，等于骗客户）。
+//                      手机端只能展示、不能一键装（装了也是错的，等于骗用户）。
 //   needsInput:false → 参数完全确定（`npx -y <包名>` 零参数），手机点一下就能在本机装起来。
 // ⚠️ 一键装的代价是首次要联网 npx 拉包：拉不到就 status=error **如实显示**，绝不假装装好了。
 const MCP_PRESETS = [
@@ -74,9 +74,9 @@ const MCP_PRESETS = [
   },
   // ── （P0-A 一期）：补「零下载」的远程端点型 ────────────────────────────
   //   约定：**先只做 HTTP 型与零依赖型，stdio 型一律不新增**
-  //   （stdio 依赖 npx 首次拉包＝往客户磁盘装东西，未经客户明确同意不做）。
+  //   （stdio 依赖 npx 首次拉包＝往用户磁盘装东西，未经用户明确同意不做）。
   //   下面这条不指向任何具体厂商 —— 各厂商的 MCP 端点地址我们没实测过，
-  //   宁缺勿编：URL 留占位由客户填自己的，我们只负责把链路接上并如实报连没连上。
+  //   宁缺勿编：URL 留占位由用户填自己的，我们只负责把链路接上并如实报连没连上。
   {
     id: 'http-remote',
     name: '远程 MCP 端点（HTTP）',
@@ -206,7 +206,7 @@ class McpHub {
     } catch (e) {
       try { await conn.close(); } catch (_) {}
       const needAuth = !!(e && e.code === 'MCP_AUTH_REQUIRED');
-      // 需要授权的错误要说人话：客户看到的应该是「点一下授权」，不是一串协议错误
+      // 需要授权的错误要说人话：用户看到的应该是「点一下授权」，不是一串协议错误
       const msg = needAuth
         ? '这个端点要求先授权（HTTP ' + (e.status || 401) + '）。点「一键授权」用你的账号同意一次即可。'
         : String((e && e.message) || e).slice(0, 300);
@@ -328,7 +328,7 @@ class McpHub {
       return await conn.callTool(ent.remoteName, args);
     } catch (e) {
       // 调用时才发现授权没了（服务商作废了令牌）——
-      //   把这条端点标成「要重新同意」，界面才会亮出一键授权，而不是让客户盯着失败发懵。
+      //   把这条端点标成「要重新同意」，界面才会亮出一键授权，而不是让用户盯着失败发懵。
       if (e && e.code === 'MCP_AUTH_REQUIRED') {
         if (this.auth && typeof this.auth.markReauth === 'function') {
           try { this.auth.markReauth(ent.serverId, '服务端拒绝了当前授权（HTTP ' + (e.status || 401) + '）'); } catch (_) {}
@@ -377,7 +377,7 @@ class McpHub {
 
   // ---------- 重载 / 增删 ----------
   // 授权完成后**只重连这一个**，不动其它已连好的服务端
-  //   （整表 reload 会把别人的长连接也掐掉再重建，客户正用着的工具会短暂不可用）
+  //   （整表 reload 会把别人的长连接也掐掉再重建，用户正用着的工具会短暂不可用）
   async reconnectOne(serverId) {
     const sid = sanitizeServerId(serverId);
     const old = this.conns.get(sid);

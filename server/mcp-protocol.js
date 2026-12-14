@@ -38,7 +38,7 @@ class McpRpcError extends Error {
 
 // （P25 二档）：端点要求授权时专用的错误。
 //   为什么不能只抛「MCP HTTP 401」：上层分不清「坏了」和「还没授权」——
-//   前者该报错，后者该请客户点一下「同意」。分开表达，界面才能给出正确的那一个动作。
+//   前者该报错，后者该请用户点一下「同意」。分开表达，界面才能给出正确的那一个动作。
 class McpAuthRequiredError extends Error {
   constructor(msg, info) {
     super(msg || '该端点需要先授权');
@@ -285,7 +285,7 @@ class HttpTransport {
       if (!r.ok) {
         const www = (r.headers && typeof r.headers.get === 'function' && r.headers.get('www-authenticate')) || '';
         // 401 一律视为「需要授权」；403 只有在服务端明确给了 WWW-Authenticate 时才算
-        //   （否则可能只是权限不足，不该把客户一遍遍引去授权）
+        //   （否则可能只是权限不足，不该把用户一遍遍引去授权）
         if (r.status === 401 || (r.status === 403 && www)) {
           throw new McpAuthRequiredError('该端点需要授权后才能使用（HTTP ' + r.status + '）', {
             status: r.status,

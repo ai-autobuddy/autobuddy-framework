@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 // ============================================================================
-// 壳内浏览引擎 —— 让「AI 操作的页」和「客户看的页」是同一页
+// 壳内浏览引擎 —— 让「AI 操作的页」和「用户看的页」是同一页
 // 语义定位 + 截图理解 —— 让 AI 不用猜 CSS，也看得懂自己截的图
 //
 // 【为什么要有这个文件】
 //   改造前是**两套浏览器**：
-//     · 客户看的：壳内子系统 WebContentsView（肉眼可见、客户自己登录的）
-//     · AI 操作的：外部 Chrome 子进程（--headless=new + windowsHide）⇒ 客户**完全看不见**，
+//     · 用户看的：壳内子系统 WebContentsView（肉眼可见、用户自己登录的）
+//     · AI 操作的：外部 Chrome 子进程（--headless=new + windowsHide）⇒ 用户**完全看不见**，
 //       而且用临时 user-data-dir（登录态是空的），还要求客户机上装了 Chrome/Edge。
-//   后果就是「演示时客户看不到 AI 在干什么」，也是「浏览器能力结构性缺口」的根因。
+//   后果就是「演示时用户看不到 AI 在干什么」，也是「浏览器能力结构性缺口」的根因。
 //   本模块把 AI 的手伸进**壳里那个真实视图**：同一个 WebContents、同一份 cookie、同一块屏幕。
 //
 // 【怎么做到不改 main.js】
 //   main.js 属于核心文件、改动面大，本模块一行都不改它。
 //   本模块由 subsystem-host.js（main.js 早已 require 并 init）在末尾**自举**：
 //   依赖只有三样，全部由宿主注入 ——
-//     getView(id)      拿到某个已登记宿主的 WebContentsView（用来操作「客户当前页」）
+//     getView(id)      拿到某个已登记宿主的 WebContentsView（用来操作「用户当前页」）
 //     getWin()         主窗（用来算内容区 bounds、发气泡提示）
 //     ensureView/show  自建「AI 浏览页」时复用既有生命周期管理（单实例/崩溃自愈/弹窗护栏）
 //   故 main.js 一行都不动，回滚＝删本文件 ＋ 还原 subsystem-host.js。
 //
-// 【两条目标线（约定：优先客户当前页）】
-//   target='current'（默认）→ 客户眼前那个可见子系统页，真·同一页、登录态 100% 共用
+// 【两条目标线（约定：优先用户当前页）】
+//   target='current'（默认）→ 用户眼前那个可见子系统页，真·同一页、登录态 100% 共用
 //                        ↓ 没有可见的子系统页时
-//   target='new'          → 自建一个可见的 AI 浏览页（客户也能看着它动）
-//   两种情况客户都看得见 —— 这是本模块与旧路径的本质差别。
+//   target='new'          → 自建一个可见的 AI 浏览页（用户也能看着它动）
+//   两种情况用户都看得见 —— 这是本模块与旧路径的本质差别。
 //
 // 【安全边界】
 //   ▪ 端点只监听 127.0.0.1，且再校验来源地址必须回环
@@ -469,7 +469,7 @@ async function actOpen(a) {
   const r = resolveTarget(a.target === 'new' ? 'new' : (a.target || 'current'));
   if (!r.wc) {
     if (r.reason === 'NO_VISIBLE_PAGE') {
-      // 客户当前没有打开的网页 → 自动改用自建可见浏览页（不是偷偷 headless）
+      // 用户当前没有打开的网页 → 自动改用自建可见浏览页（不是偷偷 headless）
       const r2 = resolveTarget('new');
       if (!r2.wc) return err('E_NO_PAGE', '没有可用的浏览页，且自建页创建失败');
       return actOpenOn(r2, url, a);

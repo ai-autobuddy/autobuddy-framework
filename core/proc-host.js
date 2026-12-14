@@ -5,14 +5,14 @@
  * P8b · CLI Adapter —— 智能体接管框架 · CLI 执行宿主（首个闭环）
  * ------------------------------------------------------------------
  * 职责：把"已授权 + 已探测到"的 CLI 智能体真正跑起来——
- *   spawn（参数数组化、绝不走 shell）→ 捕获 stdout/stderr → 产物落客户本机
+ *   spawn（参数数组化、绝不走 shell）→ 捕获 stdout/stderr → 产物落用户本机
  *   ~/.autobuddy/agent-runs/<taskId>/ → 事件回 event-bus（agent.*）。
  *
  * 安全基线（与 _p8_agent_runtime_design.md §7 对齐）：
  *   1. 未授权（grant）一律拒绝执行；
  *   2. 只执行 manifest.launch.cmd 或探测到的真实路径；args 数组化，禁 shell 拼接；
  *   3. cwd 沙箱：默认 %USERPROFILE%/AutoBuddy-AgentWorkspace，禁指向系统盘根/敏感目录；
- *   4. 凭据只读客户本机环境/配置文件，绝不外发、不落我们服务器；
+ *   4. 凭据只读用户本机环境/配置文件，绝不外发、不落我们服务器；
  *   5. 每次 start/delta/done/error/exit 发事件 + 落本地运行目录，全程可审计；
  *   6. stop() 立即 kill；revoke 后运行中任务不受影响但不接受新任务。
  *
@@ -98,7 +98,7 @@ function createProcHost(opts) {
   }
 
   // 脱敏：写进 meta.json / 日志 / 事件里的命令行，任何像密钥的片段都打码。
-  //   为什么还要这一步：即使改走环境变量，args 里也可能有客户自己拼进来的 token；
+  //   为什么还要这一步：即使改走环境变量，args 里也可能有用户自己拼进来的 token；
   //   而 meta.json 是**长期留档**的，一旦落盘就再也收不回来。
   const SECRET_ARG_PATTERNS = [
     /(^|[\s"'=])(--?[A-Za-z0-9_-]*(?:key|token|secret|password|passwd|pwd|credential)[A-Za-z0-9_-]*)(=|\s+)(?:"[^"]*"|'[^']*'|\S+)/gi,

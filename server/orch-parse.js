@@ -279,7 +279,7 @@ function assertAcyclic(wf, nodes, edges) {
   });
 }
 
-/* ---------- 人话预览：给客户看的「这图怎么跑」，顺带自查 ---------- */
+/* ---------- 人话预览：给用户看的「这图怎么跑」，顺带自查 ---------- */
 function preview(wf) {
   const byId = {};
   (wf.nodes || []).forEach((n) => { byId[n.id] = n; });

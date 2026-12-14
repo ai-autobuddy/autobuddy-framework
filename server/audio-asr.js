@@ -25,7 +25,7 @@
 
 // 上限口径（实测）：上游对单个音频文件有 10 MB 硬限制，超了直接回
 //   {"code":"invalid_request_error","message":"audio file size exceeds limit"}
-//   ⇒ 客户端提前在 9.5 MiB 处拦下并给出可执行提示，不让客户等到上游报错。
+//   ⇒ 客户端提前在 9.5 MiB 处拦下并给出可执行提示，不让用户等到上游报错。
 //   （48 MB 那个旧上限是错的，11.8 MB 实测被上游拒收；文档同样写 ≤10MB）
 const MAX_AUDIO_BYTES = 9953280;            // 9.5 MiB（= 9.5 × 1024 × 1024），≈ 100 分钟 64kbps mp3
 const MAX_BODY_CHARS = 16 * 1024 * 1024;    // base64 后请求体上限（9.5MB × 4/3 ≈ 12.7MB，留余量）
@@ -108,8 +108,8 @@ function decodeAudio(audioBase64) {
   return { buf, fmt };
 }
 
-// 上游错误码 → 人话（保留 raw 供排查，不把上游原文直接甩给客户）
-// 历史：网关按 token 分组放渠道，客户自持 key（组 desk）原本调 SS-senseaudio-asr-* 会回
+// 上游错误码 → 人话（保留 raw 供排查，不把上游原文直接甩给用户）
+// 历史：网关按 token 分组放渠道，用户自持 key（组 desk）原本调 SS-senseaudio-asr-* 会回
 //   503「No available channel for model … for desk」。需由服务端为 ASR 单独建渠道并放通 desk /
 //   ab-auto / Automation / default 四组，该错误应只在渠道被停用或换组时出现。
 function upstreamMessage(status, data, raw) {

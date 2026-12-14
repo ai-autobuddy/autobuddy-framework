@@ -34,12 +34,12 @@ const NAV_TIMEOUT_MS = 30000;            // 导航整体超时
 const MAX_READ_CHARS = 12000;            // 单次取正文上限
 
 // ---------- 一、浏览器可执行文件解析（全平台） ----------
-// 旧版只有 6 条硬编码路径，客户装的是 360 / QQ / 搜狗 / Brave 就报「没找到浏览器」。
+// 旧版只有 6 条硬编码路径，用户装的是 360 / QQ / 搜狗 / Brave 就报「没找到浏览器」。
 //   现在的查找顺序：① 环境变量显式指定 ② 各家的常见安装路径
 //   ③ 注册表 StartMenuInternet（系统「默认应用」里的全部浏览器，国产壳最全）
 //   ④ 注册表 App Paths ⑤ PATH。
 //   ③④ 只在前两步全落空时才查（约 +0.3 秒，且结果单独缓存 5 分钟），命中率高、平时不付代价。
-//   另：没找到时只缓存 60 秒 —— 客户中途装好浏览器，不必重启客户端。
+//   另：没找到时只缓存 60 秒 —— 用户中途装好浏览器，不必重启客户端。
 const BIN_CACHE_TTL = 60 * 1000;
 const REG_CACHE_TTL = 5 * 60 * 1000;
 const _binCache = { v: undefined, at: 0 };
@@ -47,7 +47,7 @@ const _regCache = { at: 0, list: null };
 
 function _isFile(p) { try { return !!p && fs.statSync(p).isFile(); } catch (_) { return false; } }
 
-// 明确不支持 CDP 的（Firefox / IE 系）—— 查到也不返回，免得给客户「找到了却用不了」
+// 明确不支持 CDP 的（Firefox / IE 系）—— 查到也不返回，免得给用户「找到了却用不了」
 const _EXE_DENY = [
   'firefox.exe', 'iexplore.exe', 'netscape.exe', 'palemoon.exe',
   'waterfox.exe', 'librewolf.exe', 'seamonkey.exe',
@@ -244,8 +244,8 @@ function _candidates() {
   return _uniq(out);
 }
 
-// 返回可用的浏览器绝对路径；找不到返回 ''（调用方给客户可读提示，不抛错）
-// force=true 跳过缓存 —— 客户刚装好浏览器，可立刻重试，不必等 60 秒
+// 返回可用的浏览器绝对路径；找不到返回 ''（调用方给用户可读提示，不抛错）
+// force=true 跳过缓存 —— 用户刚装好浏览器，可立刻重试，不必等 60 秒
 function resolveBrowserBin(force) {
   const now = Date.now();
   if (!force && _binCache.v !== undefined) {
@@ -264,7 +264,7 @@ function resolveBrowserBin(force) {
   return found;
 }
 
-// 供「客户刚装好浏览器、想立刻重试」时清缓存
+// 供「用户刚装好浏览器、想立刻重试」时清缓存
 function resetBrowserCache() { _binCache.v = undefined; _binCache.at = 0; _regCache.list = null; _regCache.at = 0; }
 
 // ---------- 二、URL 安全闸 ----------
@@ -273,7 +273,7 @@ function safeUrl(raw) {
   if (!s) throw new Error('缺少网址 url');
   let u;
   try { u = new URL(s); } catch (_) {
-    // 没写协议头时补 https://（客户常直接说 www.xxx.com）
+    // 没写协议头时补 https://（用户常直接说 www.xxx.com）
     try { u = new URL('https://' + s); } catch (_) { throw new Error('网址格式不对：' + s.slice(0, 80)); }
   }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') {

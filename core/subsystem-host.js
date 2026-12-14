@@ -167,7 +167,7 @@ function hideAll(filter) { for (const [id, rec] of hosts) { if (!filter || filte
 function setBounds(id, bounds) { const rec = hosts.get(id); if (rec && rec.view && bounds) { try { rec.view.setBounds(bounds); rec.bounds = bounds; } catch (_) {} } return { ok: true }; }
 
 // 只读取用出口：拿某个宿主真实活着的 WebContentsView。
-// 为什么需要：ai-browse（壳内浏览引擎）要把 AI 的手伸进「客户眼前这一页」，
+// 为什么需要：ai-browse（壳内浏览引擎）要把 AI 的手伸进「用户眼前这一页」，
 //   而 `list()` 只吐 id/url/bounds 这些可观测字段，不吐 view 实例 —— 没有 view 就没法操作同一页。
 //   只吐「活着的」，视图已销毁一律 null，避免调用方拿到僵尸对象。
 function getView(id) { const rec = hosts.get(id); return rec && _wcAlive(rec.view) ? rec.view : null; }
@@ -299,14 +299,14 @@ function list() {
   }
   return out;
 }
-// crashPolicy 一并下发：面板要如实写出「几次/多久内算熔断」，不能让客户猜
+// crashPolicy 一并下发：面板要如实写出「几次/多久内算熔断」，不能让用户猜
 function snapshot() { return { count: hosts.size, hosts: list(), crashPolicy: { limit: DEFAULT_CRASH_LIMIT, windowMs: DEFAULT_CRASH_WINDOW } }; }
 
 // 【MON-001 第1批 · · 2026-10-31】宿主内存快照 —— 补上「资源管家空账本」
 //   为什么需要：resource-manager.js:171 getMemSnapshot() 遍历的是它自己的 registry（本壳从未往里注册），
 //   而真实宿主登记在本模块的 hosts 里 —— 两套册子互不相通，故 rm.snapshot().mem 恒为 []。
 //   这里【不合并两套账】（那要改软限/不健康判定/崩溃窗口，风险高），只做「按宿主 OS 进程号取工作集内存」的只读出口。
-//   取不到一律给 null，前端显示「—」，绝不补 0 假装有数（客户看到的必须是真值或明确的「取不到」）。
+//   取不到一律给 null，前端显示「—」，绝不补 0 假装有数（用户看到的必须是真值或明确的「取不到」）。
 //   注：iframe / <webview> 型宿主由渲染进程托管（rendererManaged），跑在主窗渲染进程里，
 //       拿不到独立 pid ⇒ 这两类 memoryMB 为 null 属正常，不代表接口坏。
 function memSnapshot() {

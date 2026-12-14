@@ -6,13 +6,13 @@
  *
  * 解决的问题（改前实测）：
  *   local-tools.js 只有「单文件覆盖前 .bak-<时间戳>」——AI 一轮任务改了 5 个文件、
- *   新建了 3 个，客户想「把刚才那次改动全撤了」只能自己一个个找 .bak 手动还原。
+ *   新建了 3 个，用户想「把刚才那次改动全撤了」只能自己一个个找 .bak 手动还原。
  *   fs_edit / append / exec_command / skill_script_run 全线没有「任务前状态」这个概念。
  *
  * 本模块的边界（只做快照与还原，不做权限判断）：
  *   · 权限/路径合法性仍由 local-tools.pathGuard 把关，本模块是**第二道保险**（排除清单）
  *   · 在 AsyncLocalStorage 作用域内记录；不在作用域内的写盘不记录（BFF 自身状态不污染快照）
- *   · 任何异常一律吞掉：快照失败绝不能让客户的正常写盘失败
+ *   · 任何异常一律吞掉：快照失败绝不能让用户的正常写盘失败
  *
  * 数据布局：<dataDir>/sandbox/<cpId>/
  *   manifest.json          条目表（含 partial/skipped/统计）
@@ -27,7 +27,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks');
 
-// ---------- 上限（超限降级为 partial，并如实告知客户「哪些没保住」） ----------
+// ---------- 上限（超限降级为 partial，并如实告知用户「哪些没保住」） ----------
 const SB_MAX_FILES = 400;                       // 单个 checkpoint 最多记多少个文件
 const SB_MAX_BYTES = 256 * 1024 * 1024;         // 单个 checkpoint 最多存多少字节
 const SB_TREE_MAX_FILES = 2000;                 // 目录快照最多扫多少个文件
@@ -294,7 +294,7 @@ class SandboxHub {
       const m = this._manifestFor(ctx);
       const t0 = Date.now();
       const budgetBytes = SB_TREE_MAX_BYTES;
-      // 深度可按调用方收紧（exec_command 无 cwd 时只扫顶层，避免把客户主目录整个复制一遍）
+      // 深度可按调用方收紧（exec_command 无 cwd 时只扫顶层，避免把用户主目录整个复制一遍）
       const maxDepth = Math.min(Math.max(parseInt(o.depth, 10) || SB_TREE_MAX_DEPTH, 1), 6);
       const tree = { root: base, files: 0, bytes: 0, partial: false, at: Date.now() };
       let count = 0;
@@ -390,7 +390,7 @@ class SandboxHub {
 
   // ---------- 回滚 ----------
   // 口径：modify ⇒ 用 blob 覆盖回原状（回滚前先把「当前内容」存进 trash 当后悔药）
-  //       create ⇒ 删掉（不硬删，移进 trash，客户还能捡回来）
+  //       create ⇒ 删掉（不硬删，移进 trash，用户还能捡回来）
   async rollback(cpId) {
     const m = this._safeLoad(cpId);
     if (!m) return { ok: false, error: 'checkpoint_not_found', restored: 0, removed: 0, failed: [] };

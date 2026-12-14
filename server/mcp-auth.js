@@ -3,19 +3,19 @@
 // AutoBuddy MCP 授权（· P25 二档 · 2026-11-02）
 // ─────────────────────────────────────────────────────────────────────────────
 // 要解决的问题：
-//   客户填了一个真 MCP 端点后，端点回 401 —— 旧代码直接把「MCP HTTP 401」当普通错误吐给客户，
-//   客户唯一能做的事是去服务商后台手工找令牌、再来粘贴。这不是「接入」，是让人自己想办法。
+//   用户填了一个真 MCP 端点后，端点回 401 —— 旧代码直接把「MCP HTTP 401」当普通错误吐给用户，
+//   用户唯一能做的事是去服务商后台手工找令牌、再来粘贴。这不是「接入」，是让人自己想办法。
 //
-// 本模块要做的事（就是客户说的「手动同意授权才是交互式的最好方式」）：
-//   客户点「一键授权」→ 弹出**服务商自己的**同意页 → 客户手动点同意 → 凭证自动回到本机 →
+// 本模块要做的事（就是用户说的「手动同意授权才是交互式的最好方式」）：
+//   用户点「一键授权」→ 弹出**服务商自己的**同意页 → 用户手动点同意 → 凭证自动回到本机 →
 //   加密落盘 → 自动重连成功。
 //
 // 铁律一：**不预置任何供应商端点。**
 //   一切地址都是「端点自己告诉我们的」：401 响应头里的 resource_metadata、标准 well-known 路径。
-//   我们不认识任何厂商，也不写任何厂商域名。客户填谁，就连谁。
+//   我们不认识任何厂商，也不写任何厂商域名。用户填谁，就连谁。
 //
 // 铁律二：**不猜、不伪造成**。
-//   发现不到元数据、注册被拒、客户没同意、回调超时 —— 一律如实报原因，绝不假装授权成功。
+//   发现不到元数据、注册被拒、用户没同意、回调超时 —— 一律如实报原因，绝不假装授权成功。
 //
 // 铁律三：**零第三方依赖**，只用 Node 内置（fetch / http / crypto）。
 //
@@ -36,7 +36,7 @@ const http = require('node:http');
 const net = require('node:net');
 const crypto = require('node:crypto');
 
-const AUTH_TIMEOUT_MS = 5 * 60 * 1000;     // 等客户点「同意」的上限：5 分钟
+const AUTH_TIMEOUT_MS = 5 * 60 * 1000;     // 等用户点「同意」的上限：5 分钟
 const HTTP_TIMEOUT_MS = 15000;             // 元数据/注册/换票这类请求的超时
 const STATE_TTL_MS = 6 * 60 * 1000;        // 授权态在内存里留 6 分钟（含 5 分钟等待 + 1 分钟收尾）
 const CLIENT_NAME = 'AutoBuddy';
@@ -65,14 +65,14 @@ function ensureHttpUrl(u, what) {
 }
 
 // ---------- 出站地址闸（SSRF） ----------
-// 为什么要有：这一路的 URL 有三个来自**外部响应**，不是客户填的 ——
+// 为什么要有：这一路的 URL 有三个来自**外部响应**，不是用户填的 ——
 //   ① 401 的 WWW-Authenticate 里的 resource_metadata（RFC 9728）
 //   ② 元数据里的 authorization_servers
 //   ③ 元数据里的 token_endpoint / registration_endpoint
 // 外部响应可被任意第三方伪造，任其取什么地址就去 fetch，等于把本机变成内网探针：
 //   http://127.0.0.1:6379 / http://169.254.169.254/latest/meta-data / http://192.168.x.x …
 // 口径：**只拦「本机 + 私网 + 链路本地 + 云元数据」，公网照常**。
-//   刻意不拦 localhost 的全部用法——客户自建的 MCP 服务就在本机，那是正当用途；
+//   刻意不拦 localhost 的全部用法——用户自建的 MCP 服务就在本机，那是正当用途；
 //   但「外部响应把本机地址塞进来」这种才拦，所以拦点放在「外部来源的 URL」上（见 ensureExternalUrl）。
 function isPrivateHost(hostRaw) {
   const h = String(hostRaw || '').trim().replace(/^\[|\]$/g, '').toLowerCase();
@@ -246,7 +246,7 @@ class TokenStore {
       if (!plain.servers || typeof plain.servers !== 'object') plain.servers = {};
       // clients 区存「已经跟某家授权服务器注册过的身份」。
       //   为什么值得单独存：RFC 7591 注册出来的 client_id 是永久的，但登记的 redirect_uri
-      //   是逐字比对的 —— 只要回调端口不变，这一个身份就能一直用，客户不会再被拉去同意页。
+      //   是逐字比对的 —— 只要回调端口不变，这一个身份就能一直用，用户不会再被拉去同意页。
       if (!plain.clients || typeof plain.clients !== 'object') plain.clients = {};
       return plain;
     } catch (e) {
@@ -291,7 +291,7 @@ class TokenStore {
       const e = all.servers[k] || {};
       const exp = Number(e.expiresAt) || 0;
       // 把「还有多久过期」「是不是要重新同意」直接报给界面 ——
-      //   客户不该因为令牌悄悄过期而只看到一句「连接失败」。
+      //   用户不该因为令牌悄悄过期而只看到一句「连接失败」。
       const leftMs = exp ? (exp - now) : 0;
       return {
         serverId: k,
@@ -311,7 +311,7 @@ class TokenStore {
   }
 
   // ---------- 已注册的客户端身份（按授权服务器地址索引）----------
-  // 一个授权服务器只注册一次；之后所有端点共用这个身份，客户不再被反复拉去同意页。
+  // 一个授权服务器只注册一次；之后所有端点共用这个身份，用户不再被反复拉去同意页。
   getClient(asUrl) {
     const k = String(asUrl || '').trim();
     if (!k) return null;
@@ -351,7 +351,7 @@ class TokenStore {
 // ---------- 回调端口挑选 ----------
 // 为什么要费这个劲而不是每次让系统随便给一个端口：
 //   授权服务商登记的 redirect_uri 是**逐字比对**的（含端口）。端口一变，上一次注册的身份
-//   立刻作废，只能重新注册 —— 客户就会被重新拉去同意页，而且服务商那边堆一地垃圾客户端。
+//   立刻作废，只能重新注册 —— 用户就会被重新拉去同意页，而且服务商那边堆一地垃圾客户端。
 //   把端口尽量固定在同一个，注册身份就能一直用下去。
 function portOfRedirect(redirectUri) {
   const m = /^(?:http|https):\/\/(?:127\.0\.0\.1|localhost|\[::1\]):(\d{1,5})\//i.exec(String(redirectUri || ''));
@@ -529,7 +529,7 @@ async function discoverProtectedResource(serverUrl, wwwAuthHeader, log) {
     try { cands.push(ensureExternalUrl(String(given), '元数据地址（来自 401 响应）').href); }
     catch (e) { L('401 头里的 resource_metadata 被拒：' + (e && e.message)); }
   }
-  // ② RFC 9728 标准路径 —— 由**客户填的端点**推导，来源可信，放行（含本机自建服务）
+  // ② RFC 9728 标准路径 —— 由**用户填的端点**推导，来源可信，放行（含本机自建服务）
   const origin = pu.origin;
   const pathPart = pu.pathname.replace(/\/+$/, '');
   // RFC 9728 §3：well-known 插在路径**前面**（/.well-known/oauth-protected-resource/<path>）
@@ -566,7 +566,7 @@ async function discoverProtectedResource(serverUrl, wwwAuthHeader, log) {
       }
     } catch (e) { L('受保护资源元数据探测失败 ' + c + '：' + (e && e.message)); }
   }
-  // 全失败：不做「猜一个授权服务器」这种事 —— 猜错就是把客户送去错误的站
+  // 全失败：不做「猜一个授权服务器」这种事 —— 猜错就是把用户送去错误的站
   throw new Error('这个端点没有公布授权服务器信息（标准路径 /.well-known/oauth-protected-resource 返回不到有效内容）。'
     + '可能它不支持自动授权，需要去服务商后台拿令牌后粘贴。');
 }
@@ -731,7 +731,7 @@ class McpAuthManager {
 
     // ⑤ 拼授权地址
     // 同一家授权服务器下的多个端点，可以在一次授权里一并申请（RFC 8707 允许多个 resource）。
-    //   这样客户点一次同意，几个工具一起就绪，不用一个个点。
+    //   这样用户点一次同意，几个工具一起就绪，不用一个个点。
     //   安全兜底：万一服务商只认第一个 resource，其余那几条在真用的时候会 401 ——
     //   那时会被标成「需要授权」，界面上照样给一键授权按钮，不会闷声出错。
     const alsoUrls = [];
@@ -838,7 +838,7 @@ class McpAuthManager {
       redirectUri: loop.redirectUri,
       expiresInSec: Math.round(AUTH_TIMEOUT_MS / 1000),
       // 把「这次是不是复用老身份」如实报出来 ——
-      //   复用了说明客户不用再点同意；没复用说明是第一次（或端口变了）。
+      //   复用了说明用户不用再点同意；没复用说明是第一次（或端口变了）。
       auth: {
         clientReused: clientReused,
         callbackPort: picked.port,
@@ -913,7 +913,7 @@ class McpAuthManager {
     //   直接不给头，让上层按 401 走「需要授权」那条路，界面上会出现一键授权按钮。
     if (ent.reauthRequired) return null;
     let token = ent.accessToken;
-    // 过期前 60 秒就提前刷：等到真过期再刷，客户正好撞上一次失败
+    // 过期前 60 秒就提前刷：等到真过期再刷，用户正好撞上一次失败
     if (ent.expiresAt && Date.now() > (ent.expiresAt - 60000)) {
       if (ent.refreshToken && ent.tokenEndpoint && ent.clientId) {
         try {
@@ -943,7 +943,7 @@ class McpAuthManager {
           } else {
             // 分清两种失败 ——
             //   ▪ 服务商明确说这枚 refresh token 不能用了（invalid_grant 等）⇒ 真死了，要重新同意
-            //   ▪ 其余（网络抖、5xx、限流）⇒ 只是这次没刷上，沿用旧令牌再试一次，别吓客户
+            //   ▪ 其余（网络抖、5xx、限流）⇒ 只是这次没刷上，沿用旧令牌再试一次，别吓用户
             const code = String((r.json && r.json.error) || '').toLowerCase();
             const terminal = r.status === 400 || r.status === 401
               || code === 'invalid_grant' || code === 'invalid_client' || code === 'unauthorized_client';
@@ -1017,7 +1017,7 @@ class McpAuthManager {
 
   list() { return this.store.list(); }
 
-  // 把「已注册的身份」也报给界面 —— 客户换机器/清缓存时能看懂为什么又要同意一次
+  // 把「已注册的身份」也报给界面 —— 用户换机器/清缓存时能看懂为什么又要同意一次
   listClients() { return this.store.listClients(); }
 
   // 单个端点的授权健康度（前端卡片角标用）

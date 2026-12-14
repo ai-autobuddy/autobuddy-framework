@@ -373,7 +373,7 @@ function createUpdater(ctx) {
     };
   }
 
-  // ---- 交互式检查（有界面：给客户看） ----
+  // ---- 交互式检查（有界面：给用户看） ----
   async function checkInteractive() {
     const r = await check({});
     if (!r.ok) {

@@ -35,7 +35,7 @@ const ROUTES = [
   { match: /^sched\.fail$/, level: 'high', title: () => '定时任务失败', body: (e) => `${e.payload.name || e.payload.jobId} ${e.payload.msg || ''}` },
   // MON-001 延伸：底部监控面板发现「本地服务掉线/恢复」时上报的事件。
   //   刻意用 normal（AutoBuddy 气泡）而不是 high（桌面通知 + 小程序推送）：
-  //   服务掉线往往只是客户没装/没启动某个子系统，弹系统通知太吵；气泡够醒目又不打扰。
+  //   服务掉线往往只是用户没装/没启动某个子系统，弹系统通知太吵；气泡够醒目又不打扰。
   //   这是渲染层发的（source=monitor-panel），topic 前缀 panel. 不在系统级前缀黑名单里，能过守卫。
   { match: /^panel\.service-down$/, level: 'normal',
     title: (e) => `本地服务掉线：${(e.payload && e.payload.name) || (e.payload && e.payload.id) || '未知'}`,
