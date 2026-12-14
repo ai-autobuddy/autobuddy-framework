@@ -12,7 +12,7 @@
 //   · 所有通道统一 usv: 前缀，与壳原有通道隔离，互不污染
 //   · 事件订阅（onXxx）**必须同步返回取消函数**——前端 onUnmounted 直接调用它，
 //     返回 Promise 或 undefined 都会在切页时报错
-//   · 不做任何授权判定。授权/水印/品牌校验全在主进程，页面改不了
+//   · 不做任何权限判定。一切裁决都在主进程，页面侧改不动
 const { contextBridge, ipcRenderer } = require('electron');
 
 const inv = (ch, ...args) => ipcRenderer.invoke('usv:' + ch, ...args);
