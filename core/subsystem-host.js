@@ -7,11 +7,11 @@
 //   3. 崩溃自愈：render-process-gone 自动重载（带 10min 熔断，默认 3 次）
 //   4. 挂起看门狗：show 后 8s 仍停在 about:blank 则重发 loadURL（修 WebContentsView 首载挂起）
 //   5. 弹窗护栏：guest 的 window.open 默认交系统浏览器；onWindowOpen:'self' 时在同视图内打开
-//   6. 导航节流：同站点永不拽回 + 跨站点 N 秒内防抖（云朵扫码登录场景）
+//   6. 导航节流：同站点永不拽回 + 跨站点 N 秒内防抖（扫码登录等一次性跳转场景）
 //   7. 可观测：list()/snapshot() 供监控面板与真机体检读取全部宿主状态
 //
 // 宿主两类：
-//   - WebContentsView 宿主（云朵平台页 / 超级员工）：本模块创建或登记（registerView）
+//   - WebContentsView 宿主（主进程托管的原生视图）：本模块创建或登记（registerView）
 //   - <webview> 子系统：由渲染进程创建，主进程侧治理在 resource-manager.js（分区/preload/熔断），
 //     二者通过 list() 统一暴露，P3-② 起逐步迁移创建路径。
 'use strict';
@@ -108,7 +108,7 @@ function _installHooks(rec, opts) {
   wc.on('unresponsive', () => _log('ERROR', `[HOST] ${rec.id} unresponsive（渲染进程无响应）`));
 }
 
-// 登记一个「已在别处创建」的 WebContentsView（如超级员工），纳入统一管理
+// 登记一个「已在别处创建」的 WebContentsView，纳入统一管理
 function registerView(id, view, opts = {}) {
   if (!view) return null;
   const existing = hosts.get(id);
@@ -261,7 +261,7 @@ function showExclusive(id, filter) {
   for (const [oid, o] of hosts) {
     if (oid === id) continue;
     if (o.rendererManaged) { o.visible = false; continue; }     // 渲染宿主互斥：仅更新可观测面（DOM 由主壳管）
-    if (filter && !filter(oid, o)) continue;                    // 只互斥指定组（如云朵覆盖层）
+    if (filter && !filter(oid, o)) continue;                    // 只互斥指定组（如覆盖层）
     if (o.visible) { try { o.view && o.view.setVisible(false); } catch (_) {} o.visible = false; }
   }
   rec.visible = true;
@@ -291,7 +291,7 @@ function list() {
       fused: isFused(id),
       // 宿主在窗口里占的实际位置（setBounds 时已存在 rec.bounds，原先没吐出来）。
       //   为什么必须吐：WebContentsView 是原生层，CDP 截页面图截不到它，光看截图无法判断有没有越界。
-      //   本次「超级员工广场顶部压住子系统 tab 那一行」就是只能靠这个字段量的 —— y 必须等于
+      //   本次「托管的原生视图顶部压住子系统 tab 那一行」就是只能靠这个字段量的 —— y 必须等于
       //   AB_TOP_OFFSET(=32 菜单栏 + 44 顶栏 = 76)，写死 44 就会盖住顶栏。真机体检/监控面板同样用得上。
       bounds: rec.bounds || null,
       meta: rec.meta || {},

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 DaNiu AI Intelligent Technology
 // DaNiu-AI 壳 —— P4-③ 统一通知中心（2026-09-20）
-// 职责：把 event-bus 上的关键事件（任务完成/崩溃熔断/编排结果/云朵引擎事件）收口，
+// 职责：把 event-bus 上的关键事件（任务完成/崩溃熔断/编排结果/引擎事件）收口，
 //   按优先级路由到三个出口：桌面系统通知 / AutoBuddy 气泡 / relay→小程序。
 // 设计目标：完成后直接呈现可验收成果，并支持远程推送。
 // 设计（延续 P3/P4 非破坏）：
