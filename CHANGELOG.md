@@ -10,13 +10,14 @@
 
 ### 变更
 
-▪ **仓库范围收敛**：移出 `core/watermark.js` 与 `core/security-guard.js` 两个模块。这两个模块与特定的发行形态强绑定，不属于「让智能体跑起来」的通用能力，按框架层边界的原则改由接入方在自己的宿主里实现。当前仓库为 `core/` 24 个模块 ＋ `server/` 11 个模块，共 **35 个模块**；`npm run verify` 报告 `35 modules / 707 KB`（LF 检出）
+▪ **仓库范围收敛（第一批）**：移出 `core/watermark.js` 与 `core/security-guard.js` 两个模块。这两个模块与特定的发行形态强绑定，不属于「让智能体跑起来」的通用能力，按框架层边界的原则改由接入方在自己的宿主里实现
+▪ **仓库范围收敛（第二批 · 框架层收口）**：移出只服务「超级直播」「短视频」两个子系统的 5 个业务专用模块（`udl-engine-guide.js`、`udl-engine-installer.js`、`udl-engine-guide-preload.js`、`udl-preload.js`、`usv-preload.js`，合计约 1,700 行）。这些属子系统业务实现，按「框架层不开源业务」的边界留在私有仓。当前仓库为 `core/` 19 个模块 ＋ `server/` 11 个模块，共 **30 个模块**；`npm run verify` 报告 `30 modules / 632 KB`（LF 检出）
 ▪ **接入文档补齐**：新增 [docs/integration-guide.md](docs/integration-guide.md)（五层接入顺序、每层最小代码、模块职责与 Electron 依赖表、能力边界、常见问题）与 [docs/README.md](docs/README.md) 文档索引；新增可运行示例 `examples/sample-minimal-host/`（任务总线并发与超时归还）
-▪ **README 首页重排**：把「快速开始」前移到第三章并补一段完整可运行的编排示例；模块对 Electron 的依赖按「纯 Node / 延迟加载 / 硬依赖」三档逐文件实测标注
+▪ **README 首页重排**：把「快速开始」前移到第三章并补一段完整可运行的编排示例；模块对 Electron 的依赖按「可在纯 Node 加载 / 硬依赖 Electron」逐文件实测标注
 
 ### 说明
 
-▪ 移出的两个模块此前随 `0.2.0` 批次公开过。若你的宿主已经 `require` 它们，升级到本批次后会得到「模块不存在」的明确报错（不会静默降级），请按[接入指南](docs/integration-guide.md)在宿主侧实现对应能力
+▪ 移出的模块此前随 `0.2.0` 批次公开过。若你的宿主已经 `require` 它们，升级到本批次后会得到「模块不存在」的明确报错（不会静默降级），请按[接入指南](docs/integration-guide.md)在宿主侧实现对应能力
 ▪ 历史版本条目（`0.2.0`、`0.1.0`）中的模块数与断言数保持发布时的原始记录，不做追溯修改
 
 ---

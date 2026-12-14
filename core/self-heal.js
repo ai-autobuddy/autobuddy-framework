@@ -283,8 +283,8 @@ function _showCountdown(title, detail, onDone) {
 // 为什么不能把提示条画在页面 DOM 里（2026-11-02 真机发现「出现了但被页面挡住、顶部露一半」）：
 //   壳里的内容区有三种宿主，后两种都是**独立原生层**，恒定盖在所有 HTML 之上，CSS z-index 再高也没用：
 //     ① iframe（welcome）      —— 真 DOM，画在页面里能看见；
-//     ② <webview>（usv/udl…）  —— guest 视图是原生层，HTML 浮层盖不住；
-//     ③ WebContentsView（AI超级员工广场）—— 主进程按 y=44 硬定位的原生视图，更盖不住。
+//     ② <webview>（guest 子系统视图） —— guest 视图是原生层，HTML 浮层盖不住；
+//     ③ WebContentsView（主进程托管的应用视图）—— 主进程按 y=44 硬定位的原生视图，更盖不住。
 //   所以提示条必须也是「一个窗口」，跟倒计时小窗同一思路：只有窗能盖住窗。
 const BAR_H = 52;          // 提示条高度（压在内容区最上沿，不盖顶栏）
 let _barWin = null;        // 当前提示条窗口

@@ -2,7 +2,7 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 // DaNiu-AI 壳 —— P4-② 跨子系统任务编排器（2026-09-20）
 // 职责：DAG 任务编排——「A 子系统产出 → 喂给 B 子系统 → 汇总通知」。
-//   例：达人拓客找线索 → AI客服发触达话术 → 超级短视频生成内容 → 定时发布
+//   例：模块 A 产出结果 → 模块 B 消费并加工 → 汇总通知
 // 设计目标：自主规划执行、多步骤复杂任务、多 Agent 并行。
 //   - 步骤(step)有 id / 依赖(needs) / 执行体(run) / 所属子系统(sub) / 并发池(pool)
 //   - 复用 task-bus 做并发控制（CPU/IO 池 + 单子系统配额），复用 event-bus 发编排事件

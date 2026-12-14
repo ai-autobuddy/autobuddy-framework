@@ -37,7 +37,7 @@
 git clone https://github.com/ai-autobuddy/autobuddy-framework.git
 cd autobuddy-framework
 npm install
-npm run verify          # 只读自检，看它报 35 modules / OK 就说明环境没问题
+npm run verify          # 只读自检，看它报 30 modules / OK 就说明环境没问题
 ```
 
 **环境要求**
@@ -228,7 +228,7 @@ const r = await upd.check();
 
 ## 五、模块清单与职责
 
-`core/` 共 24 个模块。下表的「依赖 Electron」一列决定它能不能脱离宿主单独跑。
+`core/` 共 19 个模块。下表的「依赖 Electron」一列决定它能不能脱离宿主单独跑。
 
 | 模块 | 职责 | 依赖 Electron |
 | --- | --- | --- |
@@ -247,26 +247,18 @@ const r = await upd.check();
 | `proc-host.js` | CLI 智能体执行宿主（参数数组化） | ✕ |
 | `dn-tool-bridge.js` | 主进程 ↔ 工具宿主 JSON-RPC | ✕ |
 | `tool-host.js` | 工具执行宿主（独立进程） | ✕ |
-| `udl-engine-installer.js` | 引擎安装流程编排 | ✕ |
+| `ai-browse.js` | 壳内浏览引擎：语义定位 + 截图理解 | ✕ |
+| `self-heal.js` | 卡死自愈（心跳 + 倒计时 + 重启） | ✕ |
 | `subsystem-host.js` | WebContentsView 生命周期管理 | ✅ |
 | `resource-manager.js` | 渲染进程资源追踪与熔断 | ✅ |
-| `self-heal.js` | 卡死自愈（心跳 + 倒计时 + 重启） | ◐ |
-| `ai-browse.js` | 壳内浏览引擎：语义定位 + 截图理解 | ◐ |
-| `udl-engine-guide.js` | 引擎引导页与版本检查 | ✅ |
-| `udl-engine-guide-preload.js` | 引导页 preload 桥 | ✅ |
-| `udl-preload.js` | 通用 preload 桥 | ✅ |
-| `usv-preload.js` | 子系统视图 preload 桥 | ✅ |
 
-> 注：「依赖 Electron」按「怎么加载」分三档判定，**已逐文件在纯 Node 里实测**：
+> 注：「依赖 Electron」按「能不能在纯 Node 里 `require`」判定，**已逐文件在纯 Node 里实测**：
 >
-> ▪ **✕（18 个）** 纯 Node 直接 `require`，无任何 Electron 参与
-> ▪ **◐ 延迟加载（2 个）** `self-heal.js`、`ai-browse.js` —— 顶部不写死 `require('electron')`，改为在真正用到时才 `try { require('electron') } catch`。所以**能加载、能单测**，但自愈要看门狗窗口、浏览引擎要起宿主，脱离 Electron 只能跑逻辑部分
-> ▪ **✅ 硬依赖（6 个）** `subsystem-host.js`、`resource-manager.js` 与 4 个 preload 桥 —— 顶部直接 `const { ... } = require('electron')`，脱离 Electron 连加载都失败
+> ▪ **✕（17 个）** 纯 Node 直接 `require`，无任何 Electron 参与可加载，可单独测试、单独拷走
+> ▪ **✅ 硬依赖（2 个）** `subsystem-host.js`、`resource-manager.js` —— 顶部直接 `const { ... } = require('electron')`，脱离 Electron 连加载都失败
 >
-> 同为「探测式」写法，`scheduler.js` 属于 ✕ 那一档：它 `try { require('electron') } catch` 只用来拿 `app.getPath('userData')` 当任务落盘位置，拿不到就退化为不落盘，**功能不减**。
-> 标 ✕ 的模块在纯 Node 环境可直接 `require` 并测试。
->
-> `dn-approve-gate.js` 头部注释里那句「不 require('electron')」是它自己的设计约束：它**刻意**不碰 Electron，好让 30 多个用例能在纯 Node 里跑，不用起宿主。
+> 补充：`self-heal.js`、`scheduler.js` 虽能纯 Node `require`，但内部用 `try { require('electron') } catch` **延迟加载** —— 自愈要门控窗口、任务落盘要 `app.getPath('userData')`，拿不到就退化（不落盘 / 不自启窗口），**逻辑不减、功能需宿主**。
+> `ai-browse.js` 实测 0 处 `require('electron')`，属纯 Node 模块。
 
 ---
 

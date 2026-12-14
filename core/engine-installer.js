@@ -524,7 +524,7 @@ async function verifyInstalledAsync(manifest, engineRoot, opts) {
 
 // ==================== 公共分发件 subsystem-engine-kit ====================
 // 抽出日期：2026-11-02。以下函数与具体子系统无关，任何「有个大引擎要装」的子系统都能直接用。
-// 短视频是第一个使用者；直播出包时直接复用，不再写第二份分发代码。
+// 任何子系统都可以直接复用这套分发件，不必重复写第二份安装代码。
 //
 // 用法（三行接一个新子系统）：
 //   const kit = require('./engine-installer');
@@ -702,7 +702,7 @@ async function installManifest(manifest, opts) {
 }
 
 module.exports = {
-  // 原有（签名不变，usv-native.js 等现有调用零改动）
+  // 原有（签名不变，上层现有调用零改动）
   installFile, verifyInstalled, download, downloadParts, sha256File, mergeParts, TAR_BIN, TAR_TIMEOUT_MS,
   // 安全闸（自测与上层复用）
   assertHttpsPublicUrl, assertArchiveSafe,
