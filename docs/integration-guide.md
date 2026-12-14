@@ -13,7 +13,7 @@
 | ▪ [一、先决定：你要接的是哪一层](#一先决定你要接的是哪一层) | ▪ [二、环境与安装](#二环境与安装) |
 | ▪ [三、最小接入：五行跑起任务总线](#三最小接入五行跑起任务总线) | ▪ [四、逐层接入](#四逐层接入) |
 | ▪ [五、模块清单与职责](#五模块清单与职责) | ▪ [六、子系统接入规范](#六子系统接入规范) |
-| ▪ [七、能力边界：这些请你自己写](#七能力边界这些请你自己写) | ▪ [八、常见问题](#八常见问题) |
+| ▪ [七、能力边界：这些由你的宿主决定](#七能力边界这些由你的宿主决定) | ▪ [八、常见问题](#八常见问题) |
 
 ---
 
@@ -250,14 +250,20 @@ const r = await upd.check();
 | `udl-engine-installer.js` | 引擎安装流程编排 | ✕ |
 | `subsystem-host.js` | WebContentsView 生命周期管理 | ✅ |
 | `resource-manager.js` | 渲染进程资源追踪与熔断 | ✅ |
-| `self-heal.js` | 卡死自愈（心跳 + 倒计时 + 重启） | ✅ |
-| `ai-browse.js` | 壳内浏览引擎：语义定位 + 截图理解 | ✅ |
+| `self-heal.js` | 卡死自愈（心跳 + 倒计时 + 重启） | ◐ |
+| `ai-browse.js` | 壳内浏览引擎：语义定位 + 截图理解 | ◐ |
 | `udl-engine-guide.js` | 引擎引导页与版本检查 | ✅ |
 | `udl-engine-guide-preload.js` | 引导页 preload 桥 | ✅ |
 | `udl-preload.js` | 通用 preload 桥 | ✅ |
 | `usv-preload.js` | 子系统视图 preload 桥 | ✅ |
 
-> 注：「依赖 Electron」按「是否**硬依赖**」判定——`resource-manager.js` 顶部直接 `const { app, session, shell } = require('electron')`，脱离 Electron 就加载失败；而 `scheduler.js` 只是用 `try { require('electron') } catch` 探测 `app.getPath('userData')` 作为任务落盘位置，拿不到就退化为不落盘，**纯 Node 里照常可用**。
+> 注：「依赖 Electron」按「怎么加载」分三档判定，**已逐文件在纯 Node 里实测**：
+>
+> ▪ **✕（18 个）** 纯 Node 直接 `require`，无任何 Electron 参与
+> ▪ **◐ 延迟加载（2 个）** `self-heal.js`、`ai-browse.js` —— 顶部不写死 `require('electron')`，改为在真正用到时才 `try { require('electron') } catch`。所以**能加载、能单测**，但自愈要看门狗窗口、浏览引擎要起宿主，脱离 Electron 只能跑逻辑部分
+> ▪ **✅ 硬依赖（6 个）** `subsystem-host.js`、`resource-manager.js` 与 4 个 preload 桥 —— 顶部直接 `const { ... } = require('electron')`，脱离 Electron 连加载都失败
+>
+> 同为「探测式」写法，`scheduler.js` 属于 ✕ 那一档：它 `try { require('electron') } catch` 只用来拿 `app.getPath('userData')` 当任务落盘位置，拿不到就退化为不落盘，**功能不减**。
 > 标 ✕ 的模块在纯 Node 环境可直接 `require` 并测试。
 >
 > `dn-approve-gate.js` 头部注释里那句「不 require('electron')」是它自己的设计约束：它**刻意**不碰 Electron，好让 30 多个用例能在纯 Node 里跑，不用起宿主。

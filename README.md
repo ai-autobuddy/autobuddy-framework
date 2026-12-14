@@ -12,23 +12,15 @@
 <a href="LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
 <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.2.0-185FA5?style=flat-square" alt="Version" /></a>
 <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework/pulls" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square" alt="PRs welcome" /></a>
-<br/>
-<a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Website-autobuddy.com.cn-16A34A?style=flat-square" alt="Website" /></a>
-<a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Live%20Demo-Open-EA580C?style=flat-square" alt="Live Demo" /></a>
-<a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Whitepaper-V5.0-6D28D9?style=flat-square" alt="Whitepaper" /></a>
-<a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Docs-Operation%20Guide-2563EB?style=flat-square" alt="Docs" /></a>
-<br/>
 <a href="https://www.electronjs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Electron-3%20Layers-47848F?style=flat-square" alt="Electron" /></a>
 <a href="https://github.com/ai-autobuddy/autobuddy-framework#十接入路径" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/MCP-Ready-7C3AED?style=flat-square" alt="MCP Ready" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Local%20First-Yes-0F6E56?style=flat-square" alt="Local First" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework#十二数据私有化与合规" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Zero%20Retention-Yes-185FA5?style=flat-square" alt="Zero Retention" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework/pulls" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square" alt="PRs welcome" /></a>
 
 </div>
 
 <div align="center">
 
-<a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">🌐 官网</a> ・ <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">🖥️ 网页版真实体验</a> ・ <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">📘 商业白皮书 V5.0</a> ・ <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">📖 操作文档</a> ・ <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">💻 源码仓库</a>
+<a href="#三快速开始从跑通到写下第一段代码"><b>▶️ 三分钟跑起来</b></a> ・ <a href="docs/integration-guide.md">📘 接入指南</a> ・ <a href="examples/sample-minimal-host/index.js">🧩 可运行示例</a> ・ <a href="#五工作原理一句话到落地交付">⚙️ 工作原理</a> ・ <a href="https://daniu-ai.com/autobuddy/">🖥️ 在线体验</a>
 
 </div>
 
@@ -45,10 +37,6 @@
 这套框架服务的是 **「一人公司」（One-Person Company, OPC）**——由一个人（或极小团队）运营、借助 AI 与自动化完成全流程的商业主体。产品把一人公司所需能力组织成**六大 AI 部门**，配合 21 个子系统与顶级智能体生态，让「活儿是十个岗位的活儿，人只有一个」的创业者，也能拥有一支完整团队的生产力。
 
 > 🟢 **一句话**：框架负责让链路跑顺、成果收口；LLM 负责思考；智能体与子系统负责执行；你只负责给出目标和最后那一下拍板。
-
-![AutoBuddy 首页界面](docs/images/00-home.png)
-
-<p align="center"><sub>🖼️ 图 1　AutoBuddy 首页界面（浅色主题实拍）：六大部门一键切换，一句话下达目标</sub></p>
 
 
 ### 🧾 项目速览
@@ -75,10 +63,6 @@
 | 🟣 **中断归零**：断网、关页面，几十分钟的活白做 | 断点续跑、只重派做坏的那一段 |
 | 🔵 **数据不放心**：会话与产物留在别人服务器上 | 零留存架构：正文只落客户本机，服务器只存元数据 |
 
-![操作文档「对话与任务」实拍：一句话下达任务的三种方式](docs/images/01-chat-and-tasks.png)
-
-<p align="center"><sub>🖼️ 图 2　操作文档「对话与任务」界面（浅色主题实拍）：直接说 / 快捷标签 + 补充 / ＠ 与 / 指令，三种下达方式</sub></p>
-
 ### 👥 谁适合用
 
 | 对象 | 能拿走什么 |
@@ -97,8 +81,6 @@
 - 🛡️ **数据主权**：零留存是架构决定的硬约束，不是隐私政策里的承诺
 - 🔌 **低接入成本**：6 字段注册成子系统，一条 `POST /v1/tool/call` 即可被外部调用
 
-> 🖼️ **关于本文截图**：以下图片取自 AutoBuddy 操作文档与真实产品界面，**均为浅色主题实拍**，用于说明交互形态；界面内计数随版本变化，公开口径以<a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">商业白皮书 V5.0</a>为准。
-
 ### 🔗 相关链接
 
 | ・ 资源 | ・ 地址 |
@@ -110,14 +92,6 @@
 | 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
 
-<p align="center">
-  <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">
-    <img src="docs/images/06-client-demo.png" alt="AutoBuddy 集成客户端演示版界面实拍" width="900" />
-  </a>
-</p>
-
-<p align="center"><sub>▲ <b>集成客户端演示版</b>：中枢调度下的完整客户端形态实拍（浅色主题）。点击图片即可进入 <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">www.daniu-ai.com/client/</a></sub></p>
-
 > 💡 **新标签打开**：按住 **Ctrl**（macOS 为 **⌘**）点击任意链接，可在新标签页打开，不离开本页。
 
 ---
@@ -128,8 +102,8 @@
 
 | 📖 章节 | 📖 章节 | 📖 章节 | 📖 章节 |
 | --- | --- | --- | --- |
-| 📌 项目介绍 | 🧭 [一、这是什么](#一这是什么) | 🧱 [二、边界](#二边界开源框架不开源子系统) | 🏗️ [三、为什么需要框架](#三为什么需要框架) |
-| ⚙️ [四、工作原理](#四工作原理一句话到落地交付) | 🚀 [五、优势在哪里](#五优势在哪里) | ▶️ [六、快速开始](#六快速开始) | 📦 [七、仓库结构](#七仓库结构) |
+| 📌 项目介绍 | 🧭 [一、这是什么](#一这是什么) | 🧱 [二、边界](#二边界开源框架不开源子系统) | ▶️ [三、快速开始](#三快速开始从跑通到写下第一段代码) |
+| 🏗️ [四、为什么需要框架](#四为什么需要框架) | ⚙️ [五、工作原理](#五工作原理一句话到落地交付) | 🚀 [六、优势在哪里](#六优势在哪里) | 📦 [七、仓库结构](#七仓库结构) |
 | 📊 [八、实测参数](#八实测参数) | 🌐 [九、生态规模](#九生态规模) | 🔌 [十、接入路径](#十接入路径) | 🎬 [十一、典型剧本](#十一典型剧本) |
 | 🛡️ [十二、数据私有化与合规](#十二数据私有化与合规) | 🗺️ [十三、路线图](#十三路线图) | 🤝 [十四、参与共建](#十四参与共建) | 📄 [十五、许可证与致谢](#十五许可证与致谢) |
 
@@ -169,7 +143,130 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 ---
 
-## 三、为什么需要框架
+## 三、快速开始：从跑通到写下第一段代码
+
+这一章只做一件事：让你在五分钟内**看到框架真的在干活**，并且知道下一段代码该写在哪。
+
+### 🚀 3.1 三十秒确认环境
+
+```bash
+git clone https://github.com/ai-autobuddy/autobuddy-framework.git
+cd autobuddy-framework
+npm install
+
+npm run verify      # 只读自检：35 个模块 + SPDX 头 + 合规文件
+npm start           # 最小服务骨架，默认 127.0.0.1:5180
+```
+
+`npm start` 只提供两个端点，用于确认骨架可运行：
+
+```bash
+curl http://127.0.0.1:5180/health     # {"ok":true,...}
+curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
+```
+
+▪ `npm run verify` 本机实测输出：`core/ 24 modules`、`server/ 11 modules`、`35 modules / 708 KB`、`OK` —— 看到 `OK` 就说明环境对了
+▪ 端口可用 `AB_FRAMEWORK_PORT` 覆盖，监听地址可用 `AB_FRAMEWORK_HOST` 覆盖
+▪ 除 `qrcode` 外**无运行时依赖**；`better-sqlite3` 是可选依赖，装不上会自动降级，不影响任何功能
+
+另外两个脚本可以先跑一遍，看看框架里已经有什么：
+
+```bash
+npm run example      # 打印一份 6 字段 SUB_META 示例并校验（数据契约，不启动任何东西）
+npm run example:bus  # 可运行的最小宿主：任务总线并发与超时归还
+```
+
+### ✍️ 3.2 写你的第一个编排任务
+
+下面这段代码是**完整可运行**的，不是示意片段。它只用到三个模块，纯 Node、不依赖 Electron、不需要任何配置文件。
+
+新建一个文件（比如 `my-first-host.js`），放在仓库根目录下：
+
+```js
+const { TaskBus } = require('./core/task-bus.js');
+const { initOrchestrator, run } = require('./core/orchestrator.js');
+const events = require('./core/event-bus.js');
+
+(async () => {
+  // ① 任务总线：CPU / IO 双池限流，超时必定归还池位
+  const bus = new TaskBus({ cpuLimit: 2, ioLimit: 4 });
+
+  // ② 把总线交给编排器，后续所有步骤都经总线调度
+  initOrchestrator({ taskBus: bus });
+
+  // ③ 订阅事件，看清每一步什么时候完成
+  events.subscribe('orch.step.done', (e) => {
+    console.log('[step]', e.payload.stepId, e.payload.ok);
+  });
+
+  // ④ 描述一个三步计划：a、b 无依赖（同层并行），c 依赖它们两个
+  const result = await run({
+    name: 'first-run',
+    steps: [
+      { id: 'a', sub: 'demo', pool: 'io', run: async () => 'item-1' },
+      { id: 'b', sub: 'demo', pool: 'io', run: async () => 'item-2' },
+      {
+        id: 'c', sub: 'demo', pool: 'cpu',
+        needs: ['a', 'b'],                                    // ← 依赖声明
+        run: async (ctx) => ctx.steps.a.output + '/' + ctx.steps.b.output
+      }
+    ]
+  });
+
+  console.log('ok =', result.ok, '| runId =', result.runId);
+  console.log('c  =', result.results.c);
+})();
+```
+
+```bash
+node my-first-host.js
+```
+
+真实输出（本机实测，逐字粘贴）：
+
+```
+[step] a true
+[step] b true
+[step] c true
+ok = true | runId = R1
+c  = { ok: true, output: 'item-1/item-2' }
+```
+
+**这段代码里每一样东西是什么**
+
+| ・ 代码 | ・ 它做的事 | ・ 你不用再自己写 |
+| --- | --- | --- |
+| `new TaskBus({ cpuLimit, ioLimit })` | 两个池分别限流；每个池再按子系统配额细分 | 并发控制、队列、池位归还 |
+| `initOrchestrator({ taskBus })` | 让编排器把每一步都丢进总线跑 | 调度器胶水代码 |
+| `needs: ['a','b']` | 声明依赖；无依赖的步骤自动同层并行 | 拓扑排序、环检测 |
+| `ctx.steps.a.output` | 上游步骤的返回值注入下游 | 步骤间传参、状态机 |
+| `events.subscribe('orch.step.done')` | 每一步完成都发一条事件 | 进度上报、日志埋点 |
+
+**三个容易踩的点**
+
+▪ `run` 返回 `{ ok, runId, results, error? }`。**每一步的成败是分开记的**：`results.c.ok` 为真只代表 c 成功，不代表 a、b 一定成功——要看 `results.a.ok`
+▪ 默认 `onStepFail: 'abort'`，任一步失败整轮中止；想要「失败也继续、事后看哪些挂了」就传 `onStepFail: 'continue'`
+▪ 池位归还走三条出口（正常返回 / 抛错 / 超时），这是刻意设计。如果你在**纯 Node 脚本**里 `await` 一个永不返回的任务，超时回调不会触发（内部 `unref` 的副作用），需要自己挂一个保活定时器——`examples/sample-minimal-host/index.js` 第 66 行附近对此有注释
+
+### 🧭 3.3 接下去你的三条路
+
+跑通上面这段，你已经知道框架长什么样了。接下来按你的实际需求选一条：
+
+| ・ 你想做的 | ・ 往下看什么 | ・ 起点文件 |
+| --- | --- | --- |
+| 只想补一两块能力，嵌进**已有项目** | 单模块直接 `require`，不用接整套 | [`core/task-bus.js`](core/task-bus.js)、[`core/self-heal.js`](core/self-heal.js)，见[接入指南 · 第一节](docs/integration-guide.md#一先决定你要接的是哪一层) |
+| 要**注册一个子系统**进宿主 | 填 6 字段 `SUB_META`，不改框架代码 | [`examples/sample-tool-advisor/index.js`](examples/sample-tool-advisor/index.js) |
+| 要做**完整宿主**：多子系统 + 崩溃隔离 + 多端 | 按五层顺序逐层接（并发 → 宿主 → 编排 → 权限 → 交付） | [docs/integration-guide.md](docs/integration-guide.md) |
+
+**关于「标准答案」的提醒**
+
+`core/` 里 24 个模块中，**18 个能在纯 Node 里直接 `require`**（本机逐文件实测），可以单独加载、单独测试、单独拷走；**6 个是硬依赖 Electron** —— `subsystem-host.js`、`resource-manager.js` 与 4 个 preload 桥（`udl-preload.js`、`usv-preload.js`、`udl-engine-guide.js`、`udl-engine-guide-preload.js`），脱离 Electron 连加载都失败。另有 `self-heal.js`、`ai-browse.js` 属**延迟加载**：能 `require`、能单测，但真跑起来要宿主。写第一个集成时**先从纯 Node 那批开始**，能省掉起宿主的麻烦。完整清单（含「怎么加载」三档标注）在[接入指南 · 第五节](docs/integration-guide.md#五模块清单与职责)。
+
+**发布阶段说明**：本仓库处于「框架壳开源」的首批，公开的是**框架层核心模块源码**；`web/src/` 仍为占位，业务端点与完整运行时尚未随本批次开放。上面这些脚本是**真实可运行的最小骨架**，不是完整产品。CLI 脚手架按批次补齐（见[路线图](#十三路线图)）。
+
+---
+
+## 四、为什么需要框架
 
 ### 📦 △ 智能体自己造轮子，要重复解决六件事
 
@@ -244,11 +341,11 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 ---
 
-## 四、工作原理：一句话到落地交付
+## 五、工作原理：一句话到落地交付
 
 这是整套系统最核心的一张图：**从你说出的一句话，到文件产出、动作落地，中间经过十二个环节**。看懂它，就看懂了自动化到底是怎么替你干活的。
 
-### ⚙️ 4.1 十二环全链路
+### ⚙️ 5.1 十二环全链路
 
 | 阶段 | 环节 | 这一步在做什么 | 谁在干 |
 | --- | --- | --- | --- |
@@ -269,7 +366,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 △ `08` 与 `09` 的分工：智能体负责「想清楚、算明白」的重活，子系统负责「在具体业务场景里把事办完」——两者都由大总管统一派单，而不是把所有事压给同一个模型。
 ・ `12` 还有一道**产物门**：联网搜索、网页抓取这类「查资料」动作不硬塞成一份文件，而是收进引用折叠条；只有真正写出来的成果才进产物面板。
 
-### 👁️ 4.2 能力包先行：起点不是一张白纸
+### 👁️ 5.2 能力包先行：起点不是一张白纸
 
 整条链路里最容易被忽略、也最值钱的是第 `02` 环。通用做法的起点是一个空白对话框，用户得自己交代背景、组织提示词、想到该用什么方法；AutoBuddy 的起点是**六大部门自带的既定知识资产**——行业方法论、业务框架、场景化打法已经内置，再叠加你勾选的连接器、专家、技能、工具，综合打包成一份「能力包」随指令发出。
 
@@ -282,7 +379,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 > 别人从空白对话框开始，你从一支整编好的团队开始。
 
-### 🩹 4.3 三层能力：从单技能到闭环自治
+### 🩹 5.3 三层能力：从单技能到闭环自治
 
 | 层级 | 形态 | 典型场景 | 你的角色 |
 | --- | --- | --- | --- |
@@ -292,7 +389,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 即使在 L3，仍有**两件永远不可外包的事**：**品味判断**（AI 能给你 10 个标题，哪个像你只有你知道）与**责任承担**（内容发出去，承担后果的是你）。船是你的船，AI 负责划桨，方向盘在你手上。
 
-### 🧠 4.4 六大部门与跨部门编排
+### 🧠 5.4 六大部门与跨部门编排
 
 | 部门 | 主分类 | 核心职责 | 关键价值 |
 | --- | --- | --- | --- |
@@ -304,10 +401,6 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 | 📣 增长营销部 | 营销获客 | 社媒营销、内容营销、广告投放、私域运营 | 把内容卖出去 |
 
 前四个解决「公司怎么运转」，第五个解决「货怎么造出来」，第六个解决「货怎么卖出去」。
-![六大部门 AI Team 实拍](docs/images/02-six-departments.png)
-
-<p align="center"><sub>🖼️ 图 3　六大部门以「AI 团队」形态就位：每个部门可独立指派、查看状态</sub></p>
-
 
 | 链路 | 编排路径 | 解决什么问题 |
 | --- | --- | --- |
@@ -315,7 +408,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 | 获客转化链路 | 技术合伙人（落地页）→ 传媒集团（案例正文）→ 增长营销部（转化钩子 + AEO/GEO） | 让客户主动找上门 |
 | 多平台分发链路 | 传媒集团（母稿）→ 增长营销部（按平台规则改写 N 版）→ 品牌视觉部（各尺寸配图） | 一份内容吃透多个平台 |
 
-### 📡 4.5 双环闭环：创作环与营销环
+### 📡 5.5 双环闭环：创作环与营销环
 
 ```
        创作环 · 传媒集团
@@ -330,7 +423,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 两个环必须闭合，缺一环就断：只有创作环会「写得好但没人看」；只有营销环会「会吆喝但没好货」。**六个部门里，只有「你」这一环会碰外部世界**——这是产品级约束，不是建议。
 
-### 📤 4.6 调度与编排引擎（可公开技术口径）
+### 📤 5.6 调度与编排引擎（可公开技术口径）
 
 | 技术项 | 参数 / 结构 | 设计意图 |
 | --- | --- | --- |
@@ -344,16 +437,8 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 | 工作流节点 | `llm` 模型调用 ・ `tool` 能力调用 ・ `condition` 条件分流 | DAG 遍历带步数上限与环检测 |
 
 一条自动化可以有多个步骤，按顺序执行、上一步结果作为下一步输入，单步失败可选择继续或中止，最多自动重试三次。这不是「定时提醒」，而是**一条能自己跑完的业务流水线**。
-![自动化模板实拍](docs/images/03-automation-templates.png)
 
-<p align="center"><sub>🖼️ 图 4　自动化模板：定时 / 间隔 / 事件触发，按部门分类，一键启动</sub></p>
-
-![工作流画布实拍](docs/images/04-workflow-canvas.png)
-
-<p align="center"><sub>🖼️ 图 5　可视化工作流画布：起始 → 条件 / 工具 / 模型节点 → 结束</sub></p>
-
-
-### 📊 4.7 执行透明：过程不再是黑箱
+### 📊 5.7 执行透明：过程不再是黑箱
 
 | 层次 | 你看到什么 | 设计意图 |
 | --- | --- | --- |
@@ -369,7 +454,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 > 真正让人放心的，不是 AI 有多聪明，而是它干活的时候，你**看得见**。
 
-### 🚀 4.8 容错与三层自愈
+### 🚀 5.8 容错与三层自愈
 
 | 中断 / 失败场景 | 框架怎么做 | 你的感受 |
 | --- | --- | --- |
@@ -388,7 +473,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 > 可靠的 AI 不是从不中断，而是**中断之后，你不用从头开始**。
 
-### 🪜 4.9 知识与记忆：对话不是消耗品，是能复利的资产
+### 🪜 5.9 知识与记忆：对话不是消耗品，是能复利的资产
 
 | 层 | 机制 | 解决什么 |
 | --- | --- | --- |
@@ -398,7 +483,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 三档结果经 **RRF 融合重排** 后输出，并标明命中来自哪几档——你看得见它凭什么这么答。你采纳了哪条结果，系统就记住哪条更有用，下次排序自动加权：**越用越准，且完全可解释**。
 
-### 🌊 4.10 跨端通信：离席不离场
+### 🌊 5.10 跨端通信：离席不离场
 
 | 技术项 | 结构 | 说明 |
 | --- | --- | --- |
@@ -409,7 +494,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 创始人在高铁上、在客户现场、在休假中，都能照样派活、喊停长任务、把满意产出沉淀回知识库；电脑端工作流照常跑，双端镜像、状态实时同步。
 
-### 🛠️ 4.11 交付：五类产出物 ＋ 五类真实动作
+### 🛠️ 5.11 交付：五类产出物 ＋ 五类真实动作
 
 | 产出物 | 真实动作 |
 | --- | --- |
@@ -423,9 +508,9 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 ---
 
-## 五、优势在哪里
+## 六、优势在哪里
 
-### 🔌 5.1 一张表看懂
+### 🔌 6.1 一张表看懂
 
 | 维度 | 传统自建做法 | AutoBuddy Framework |
 | --- | --- | --- |
@@ -439,7 +524,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 | 多端 | 各端各自一套 | 统一中继，移动端即为完整指挥中枢 |
 | 接入成本 | 自己造调度、通知、权限、多端 | 填一张 6 字段 `SUB_META` 表即可接入 |
 
-### 📐 5.2 九条核心优势
+### 📐 6.2 九条核心优势
 
 ① 🟢 **能力包先行** —— 出发即满配，不依赖个人提示词技巧
 ② 🔵 **系统分工而非单点能力** —— 能力上限取决于会不会分工，不取决于单个模型多强
@@ -451,7 +536,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 ⑧ ⚡ **接入成本极低** —— 6 字段注册成子系统；一条 `POST /v1/tool/call` 即可被外部调用
 ⑨ 🔁 **一进一出双通道** —— 能力可以「住进来」，也可以「调出去」，生态不是单向供给
 
-### 🌐 5.3 算力三级阶梯
+### 🌐 6.3 算力三级阶梯
 
 | 级别 | 定位 | 解决什么 |
 | --- | --- | --- |
@@ -461,7 +546,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 
 对外模型选择口径统一为 **`auto` + 自定义模型**，不暴露上游真实模型标识。
 
-### 🎬 5.4 五步调度流水线（网关侧）
+### 🎬 6.4 五步调度流水线（网关侧）
 
 ```
 ① 请求接入 → ② 智能路由 → ③ 协议转换 → ④ 容错调度 → ⑤ 结果回传
@@ -471,34 +556,6 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 ```
 
 统一接入、统一协议、智能路由、自动降级、多 Key 轮转、用量统计与权限隔离，都由网关侧统一治理；业务代码写一次，模型升级不需要重写。
-
----
-
-## 六、快速开始
-
-```bash
-git clone https://github.com/ai-autobuddy/autobuddy-framework.git
-cd autobuddy-framework
-npm install
-
-npm run verify      # 只读自检：35 个模块 + SPDX 头 + 合规文件
-npm start           # 最小服务骨架，默认 127.0.0.1:5180
-npm run example     # 打印一份 6 字段 SUB_META 示例并校验
-npm run example:bus # 可运行的最小宿主：任务总线并发与超时归还
-npm run build:web   # 前端投影构建钩子（当前批次如实报告占位状态）
-```
-
-`npm start` 只提供两个端点，用于确认骨架可运行：
-
-```bash
-curl http://127.0.0.1:5180/health     # {"ok":true,...}
-curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
-```
-
-▫ 端口可用 `AB_FRAMEWORK_PORT` 覆盖，监听地址可用 `AB_FRAMEWORK_HOST` 覆盖。
-▫ `npm run verify` 为真机可跑的只读自检，本机实测输出：`core/ 24 modules`、`server/ 11 modules`、`35 modules / 708 KB`、`OK`。
-
-**发布阶段说明**：本仓库处于「框架壳开源」的首批，公开的是**框架层核心模块源码**；`web/src/` 仍为占位，业务端点与完整运行时尚未随本批次开放。上述脚本是**真实可运行的最小骨架**，不是完整产品。接入文档见 [docs/integration-guide.md](docs/integration-guide.md)；CLI 脚手架按批次补齐（见[路线图](#十三路线图)）。
 
 ---
 
@@ -582,9 +639,10 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 | 私人 AI 机器人 | 5 | 让一人公司 7×24 运转 |
 | 顶级智能体生态 | 5 | 让一人公司用上国际顶流 |
 | 学习成长 | 1 | 让一人公司持续进化 |
+
 ![21 个子系统实拍](docs/images/05-subsystems.png)
 
-<p align="center"><sub>🖼️ 图 6　子系统工作台：每个子系统都是一个「可随时上岗的商业岗位」</sub></p>
+<p align="center"><sub>🖼️ 图 1　子系统工作台（浅色主题实拍）：每个子系统都是一个「可随时上岗的商业岗位」，共 21 项</sub></p>
 
 
 ---
