@@ -181,7 +181,7 @@ async function run(a) {
     return {
       summary: '壳内浏览页 ' + pages.length + ' 个',
       content: pages.length
-        ? '以下页面都在客户端窗口里，客户正看着：\n' + pages.map(function (p) {
+        ? '以下页面都在客户端窗口里，用户正看着：\n' + pages.map(function (p) {
             return '· ' + p.id + (p.visible ? '（正在看）' : '（已收起）') + ' · ' + (p.url || '(空白)');
           }).join('\n')
         : '壳里当前没有打开任何网页。',
@@ -196,7 +196,7 @@ async function run(a) {
   if (act === 'open') {
     return {
       summary: '已在客户端窗口里打开「' + (d.title || d.url) + '」· 可操作元素 ' + (d.count || 0) + ' 个',
-      content: fmtPage(d, d.created ? '已在客户端里新开一页（客户看得见）：\n' : '已在客户当前这一页里打开（同一页、登录态还是客户的）：\n') +
+      content: fmtPage(d, d.created ? '已在客户端里新开一页（用户看得见）：\n' : '已在用户当前这一页里打开（同一页、登录态还是用户的）：\n') +
         (d.waited === 'timeout' ? '\n（页面 20 秒没加载完就先读了结构，可能还在加载）' : ''),
       raw: d,
     };

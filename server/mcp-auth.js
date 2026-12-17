@@ -952,7 +952,7 @@ class McpAuthManager {
                 reauthRequired: true,
                 reauthReason: '服务商已作废这张授权（' + (code || ('HTTP ' + r.status)) + '）',
               }));
-              this.log('授权已失效，需要客户重新同意 ' + serverId + '（' + (code || ('HTTP ' + r.status)) + '）');
+              this.log('授权已失效，需要用户重新同意 ' + serverId + '（' + (code || ('HTTP ' + r.status)) + '）');
               return null;
             }
             this.log('令牌刷新失败（沿用旧令牌试一次）' + serverId);

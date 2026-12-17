@@ -737,7 +737,7 @@ async function actClose() {
   try {
     const rec = HOST.list().find(function (h) { return h && h.id === AI_ID; });
     if (rec) HOST.hide(AI_ID);
-    return ok({ closed: !!rec, note: rec ? '已收起 AI 浏览页（客户自己的页面没动）' : '没有开着的 AI 浏览页' });
+    return ok({ closed: !!rec, note: rec ? '已收起 AI 浏览页（用户自己的页面没动）' : '没有开着的 AI 浏览页' });
   } catch (e) {
     return err('E_CLOSE', '收起失败：' + ((e && e.message) || '未知'));
   }

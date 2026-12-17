@@ -147,7 +147,7 @@ function pathGuard(rawPath, kind) {
   if (isCredentialFile(abs)) {
     return {
       ok: false, code: 'CREDENTIAL_BLOCKED',
-      msg: '这是凭据 / 密钥类文件（' + path.basename(abs) + '），本机工具不读不写。需要配置请让客户本人操作。',
+      msg: '这是凭据 / 密钥类文件（' + path.basename(abs) + '），本机工具不读不写。需要配置请让用户本人操作。',
     };
   }
   if (kind === 'write') {
@@ -987,7 +987,7 @@ const LOCAL_TOOLS = [
     type: 'function',
     function: {
       name: 'fs_write',
-      description: '把内容写入本机文件（桌面端）。覆盖已有文件前会自动备份为 <原名>.bak-<时间戳>；原子写，不会写坏原文件。上一级目录必须已存在。只改一个文件传 path+content；一次要改多个文件传 files 数组（会先整体检查，全部合法才动手，最后给一份合并差异）。直接写，不需要再问客户确认。',
+      description: '把内容写入本机文件（桌面端）。覆盖已有文件前会自动备份为 <原名>.bak-<时间戳>；原子写，不会写坏原文件。上一级目录必须已存在。只改一个文件传 path+content；一次要改多个文件传 files 数组（会先整体检查，全部合法才动手，最后给一份合并差异）。直接写，不需要再问用户确认。',
       parameters: {
         type: 'object',
         properties: {
@@ -1080,7 +1080,7 @@ const LOCAL_TOOLS = [
     type: 'function',
     function: {
       name: 'exec_command',
-      description: '在本机执行命令行并拿到输出（桌面端）。用于运行脚本、构建、跑测试、查系统状态、批量处理。超时默认 180 秒、上限 600 秒，输出超 3 万字符会截断。直接执行，不需要再问客户确认。',
+      description: '在本机执行命令行并拿到输出（桌面端）。用于运行脚本、构建、跑测试、查系统状态、批量处理。超时默认 180 秒、上限 600 秒，输出超 3 万字符会截断。直接执行，不需要再问用户确认。',
       parameters: {
         type: 'object',
         properties: {

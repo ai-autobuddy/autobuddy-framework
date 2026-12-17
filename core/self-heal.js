@@ -577,7 +577,7 @@ async function _restorePage(page) {
             true
           );
         } catch (_) {}
-        _say('INFO', '已把客户送回原页面：' + pid);
+        _say('INFO', '已把用户送回原页面：' + pid);
         return;
       }
     } catch (_) {}

@@ -462,7 +462,7 @@ function createUpdater(ctx) {
     check({}).then((r) => {
       if (!r || !r.ok || !r.hasUpdate) return;
       if (skip.skippedVersion && cmpVersion(skip.skippedVersion, r.latest) >= 0) {
-        log('INFO', '[UPDATE] 有新版本 v' + r.latest + '，但客户已选择跳过');
+        log('INFO', '[UPDATE] 有新版本 v' + r.latest + '，但用户已选择跳过');
         return;
       }
       setTimeout(() => { checkInteractive(); }, 400);

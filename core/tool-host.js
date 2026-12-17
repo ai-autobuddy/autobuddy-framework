@@ -177,7 +177,7 @@ function assertNotCredential(abs, what) {
   if (isCredentialPath(abs)) {
     throw fail('CREDENTIAL_PATH',
       '这是凭据 / 密钥类文件（' + (() => { try { return path.basename(abs); } catch (_) { return abs; } })() + '），'
-      + '工具层不读取也不上送。' + (what || '') + '需要配置请由客户本人操作。');
+      + '工具层不读取也不上送。' + (what || '') + '需要配置请由用户本人操作。');
   }
 }
 

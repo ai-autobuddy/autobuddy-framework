@@ -40,7 +40,7 @@ const MCP_PRESETS = [
   {
     id: 'memory',
     name: '记忆图谱服务',
-    desc: '官方 knowledge-graph 记忆服务：把客户偏好/事实存成实体关系，需要时检索（零配置）。',
+    desc: '官方 knowledge-graph 记忆服务：把用户偏好/事实存成实体关系，需要时检索（零配置）。',
     needsInput: false,
     transport: { type: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-memory'] },
   },
