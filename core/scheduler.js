@@ -72,6 +72,7 @@ function _loadJobs() {
     if (rec.trigger && rec.trigger.type === 'once' && Number(rec.trigger.at || 0) < Date.now()) continue;
     const r = _registerInternal(rec, rec.id);
     if (r && r.ok) restored++;
+    else _log('WARN', `[SCHED] 持久化任务 ${rec.id || '?'} 校验不通过，跳过：${r && r.msg ? r.msg : '未知原因'}`);
   }
   if (restored) _log('INFO', `[SCHED] 重启恢复 ${restored} 个持久化任务`);
 }
@@ -119,11 +120,91 @@ function register(cfg = {}) {
   return r;
 }
 
+// ---------- B1 结构化校验（C.799 · 零行为变化）----------
+// 只拒「本来就不合法」的输入（类型错/格式错/超上限），合法任务一律照常通过。
+// 本层只拦坏数据，run 仍可为任意 JS 字符串——白名单化见 B2，此处不夹带执行模型变更。
+const RUN_MAX_BYTES = 64 * 1024;
+const NAME_MAX_BYTES = 1024;
+const TOPIC_MAX_BYTES = 256;
+const ID_MAX_BYTES = 128;
+const STEPS_MAX = 256;
+const NEEDS_MAX = 64;
+const SUB_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TRIGGER_TYPES = ['once', 'interval', 'daily', 'monthly', 'event'];
+
+function _utf8Bytes(s) { return Buffer.byteLength(String(s), 'utf8'); }
+
+// 返回 '' 表示通过；否则返回拒绝原因。供注册入口与持久化回灌共用。
+function _validateTrigger(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return 'trigger 必须是对象';
+  if (TRIGGER_TYPES.indexOf(t.type) < 0) return '未知 trigger.type: ' + t.type;
+  switch (t.type) {
+    case 'once': {
+      const at = Number(t.at);
+      if (!isFinite(at) || at <= 0) return 'once 触发需要正数 epochMs 的 at';
+      break;
+    }
+    case 'interval': {
+      const every = Number(t.everyMs);
+      if (!isFinite(every) || every < 5000 || every > 365 * 864e5) return 'interval everyMs 须在 5000ms~365 天之间';
+      break;
+    }
+    case 'daily':
+      if (!TIME_RE.test(String(t.time || ''))) return 'daily time 须为 HH:MM（24 小时制）';
+      break;
+    case 'monthly': {
+      if (!Array.isArray(t.days) || !t.days.length || t.days.length > 31) return 'monthly days 须为 1~31 个日期的数组';
+      for (const d of t.days) {
+        if (!Number.isInteger(d) || d < 1 || d > 31) return 'monthly days 每项须为 1-31 整数';
+      }
+      if (!TIME_RE.test(String(t.time || ''))) return 'monthly time 须为 HH:MM（24 小时制）';
+      break;
+    }
+    case 'event':
+      if (typeof t.topic !== 'string' || !t.topic || _utf8Bytes(t.topic) > TOPIC_MAX_BYTES) return `event topic 须为非空字符串且 ≤${TOPIC_MAX_BYTES}B`;
+      break;
+  }
+  return '';
+}
+
+function _validatePlan(plan) {
+  const p = plan || {};
+  const steps = p.steps;
+  if (!Array.isArray(steps) || !steps.length) return 'plan.steps 须为非空数组';
+  if (steps.length > STEPS_MAX) return `steps 数量超过上限 ${STEPS_MAX}`;
+  const ids = new Set();
+  for (const s of steps) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return '每个 step 必须是对象';
+    const runStr = (typeof s.run === 'string') ? s.run : (typeof s.run === 'function') ? null : (s.runSrc || '');
+    if (runStr === null) continue; // 宿主直接传函数（不持久化），历史用法保留
+    if (typeof runStr !== 'string' || !runStr.trim()) return `step ${s.id} 的 run 须为非空字符串`;
+    if (_utf8Bytes(runStr) > RUN_MAX_BYTES) return `step ${s.id} 的 run 超过 ${RUN_MAX_BYTES}B 上限`;
+    const id = String(s.id == null ? '' : s.id);
+    if (!id || _utf8Bytes(id) > ID_MAX_BYTES) return `step id 须为非空字符串且 ≤${ID_MAX_BYTES}B`;
+    if (ids.has(id)) return `step id 重复: ${id}`;
+    ids.add(id);
+    const sub = String(s.sub || 'scheduler');
+    if (!SUB_RE.test(sub)) return `step ${id} 的 sub 非法（仅小写字母/数字/下划线/短横，≤64 字符）`;
+    if (s.name != null && _utf8Bytes(s.name) > NAME_MAX_BYTES) return `step ${id} 的 name 超过 ${NAME_MAX_BYTES}B`;
+    if (s.needs != null) {
+      if (!Array.isArray(s.needs) || s.needs.length > NEEDS_MAX) return `step ${id} 的 needs 须为数组且 ≤${NEEDS_MAX} 项`;
+      for (const n of s.needs) if (typeof n !== 'string' && typeof n !== 'number') return `step ${id} 的 needs 项须为字符串`;
+    }
+  }
+  if (p.name != null && _utf8Bytes(p.name) > NAME_MAX_BYTES) return `plan.name 超过 ${NAME_MAX_BYTES}B`;
+  return '';
+}
+
 // 内部注册：forceId 用于重启恢复时保留原 jobId（持久化/面板 id 稳定）
 function _registerInternal(cfg = {}, forceId = null) {
   if (!_orch) return { ok: false, msg: 'scheduler 未初始化 orchestrator' };
   const t = cfg.trigger || {};
   if (!t.type) return { ok: false, msg: '缺少 trigger.type' };
+  const tErr = _validateTrigger(t);
+  if (tErr) { _log('WARN', `[SCHED] 拒绝注册任务「${cfg.name || ''}」：${tErr}`); return { ok: false, msg: tErr }; }
+  const pErr = _validatePlan(cfg.plan || {});
+  if (pErr) { _log('WARN', `[SCHED] 拒绝注册任务「${cfg.name || ''}」：${pErr}`); return { ok: false, msg: pErr }; }
   const jobId = forceId || ('J' + (++_seq));
   if (forceId) { const n = parseInt(String(forceId).replace(/^J/, ''), 10); if (!isNaN(n) && n > _seq) _seq = n; }
   // 规范化计划：step.run 统一存字符串（runSrc），保证落盘可还原
@@ -159,7 +240,7 @@ function _registerInternal(cfg = {}, forceId = null) {
     job._lastFiredMinute = '';
   } else if (t.type === 'event') {
     if (_eb && t.topic) {
-      _eb.subscribe(String(t.topic), (evt) => { if (job.enabled) _fire(jobId, 'event', evt); });
+      job.unsub = _eb.subscribe(String(t.topic), (evt) => { if (job.enabled) _fire(jobId, 'event', evt); });
       job.subscribed = true;
     } else {
       _jobs.delete(jobId);
@@ -230,7 +311,20 @@ function resume(jobId) { const j = _jobs.get(jobId); if (!j) return { ok: false,
 function remove(jobId) {
   const j = _jobs.get(jobId); if (!j) return { ok: false, msg: '无此任务' };
   if (j.timer) { clearTimeout(j.timer); clearInterval(j.timer); }
+  if (j.unsub) { try { j.unsub(); } catch (_) {} }
   _jobs.delete(jobId); _persistJobs(); return { ok: true };
+}
+
+// 宿主关停/测试清理：停 ticker、清全部计时器与事件订阅，并停止自动落盘。
+// 纯新增导出，不改变既有调用方行为（宿主未调用时一切照旧）。
+function dispose() {
+  if (_ticker) { clearInterval(_ticker); _ticker = null; }
+  for (const j of _jobs.values()) {
+    if (j.timer) { clearTimeout(j.timer); clearInterval(j.timer); j.timer = null; }
+    if (j.unsub) { try { j.unsub(); } catch (_) {} j.unsub = null; }
+  }
+  _jobs.clear();
+  _storePath = null;
 }
 function runNow(jobId) { const j = _jobs.get(jobId); if (!j) return { ok: false, msg: '无此任务' }; _fire(jobId, 'manual'); return { ok: true }; }
 function list() {
@@ -247,4 +341,4 @@ function list() {
 }
 function snapshot() { return { count: _jobs.size, jobs: list() }; }
 
-module.exports = { initScheduler, register, pause, resume, remove, runNow, list, snapshot };
+module.exports = { initScheduler, register, pause, resume, remove, runNow, list, snapshot, dispose };
