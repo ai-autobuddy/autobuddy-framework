@@ -23,6 +23,10 @@ const _pub = (topic, payload) => { try { if (_eb) _eb.publish(topic, payload, 's
 
 let _log = () => {};
 let _win = null;                 // 宿主容器（主窗）
+// B3（C.801）：统一权限档位表（与 resource-manager 共用）。缺省最严档：
+// 沙箱开、无 Node 集成；宿主确需旧能力须在 webview-profiles 显式登记过渡档。
+// ensureView 的 opts.webPreferences 仍可显式覆盖（兼容既有调用），但缺省不再是 sandbox:false。
+let _wp = null; try { _wp = require('./webview-profiles'); } catch (_) { _wp = null; }
 
 const hosts = new Map();          // id -> rec
 const DEFAULT_CRASH_WINDOW = 600000; // 10min
@@ -135,10 +139,28 @@ function registerView(id, view, opts = {}) {
 function ensureView(id, opts = {}) {
   let rec = hosts.get(id);
   if (rec && _wcAlive(rec.view)) return rec;
+  const explicit = (opts.webPreferences && typeof opts.webPreferences === 'object') ? opts.webPreferences : null;
   const webPreferences = Object.assign(
-    { contextIsolation: true, nodeIntegration: false, sandbox: false, partition: opts.partition || ('persist:host-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '_')) },
-    opts.webPreferences || {}
+    { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: opts.partition || ('persist:host-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '_')) },
+    explicit || {}
   );
+  // B3：按宿主子系统 id 套权限档位。缺省最严（沙箱开、无 Node 集成、无 preload）；
+  // 档位表登记的过渡档才放宽；调用方显式传的 sandbox/nodeIntegration/preload 视为宿主本意，保留并 WARN。
+  if (_wp) {
+    try {
+      const prof = _wp.webviewProfile(id);
+      const changed = _wp.applyProfile(webPreferences, prof, null);
+      if (explicit) {
+        let restored = false;
+        if ('sandbox' in explicit && webPreferences.sandbox !== explicit.sandbox) { webPreferences.sandbox = explicit.sandbox; restored = true; }
+        if ('nodeIntegration' in explicit && webPreferences.nodeIntegration !== explicit.nodeIntegration) { webPreferences.nodeIntegration = explicit.nodeIntegration; restored = true; }
+        if ('preload' in explicit && webPreferences.preload !== explicit.preload) { webPreferences.preload = explicit.preload; restored = true; }
+        if (restored) _log('WARN', `[HOST] ${id} 调用方显式覆盖档位（保留宿主本意）`);
+      }
+      if (webPreferences.sandbox === false) _log('WARN', `[HOST] ${id} WebContentsView 沙箱关闭（过渡档/显式覆盖），非缺省安全配置`);
+      if (changed.length) _log('WARN', `[HOST] ${id} 档位调整：${changed.join('、')}`);
+    } catch (_) {}
+  }
   let view;
   try { view = new WebContentsView({ webPreferences }); }
   catch (e) { _log('ERROR', `[HOST] ${id} WebContentsView 创建失败: ${e.message}`); return null; }

@@ -23,6 +23,12 @@ const fs = require('fs');
 const SUB_IDS_FALLBACK = ['welcome', 'example-notes', 'example-shop', 'example-video',
   'example-live', 'example-analytics', 'example-support', 'dashboard', 'plugin_system',
   'guide', 'skills', 'log_viewer'];
+
+// ===== B3（C.801）WebView 权限档位表 =====
+// 统一档位定义在 core/webview-profiles.js（与 subsystem-host 共用），
+// 缺省最严档：沙箱开、不注入 preload、不放行 Node 集成；过渡档须宿主在档位表显式登记并留 WARN。
+const { webviewProfile, applyProfile } = require('./webview-profiles');
+
 function loadSubIds() {
   try {
     const p = path.join(__dirname, 'dist', 'config', 'subsystems.json');
@@ -54,38 +60,40 @@ function initResourceManager(log) {
     for (const id of SUB_IDS) {
       try {
         const s = session.fromPartition('persist:sub-' + id);
-        // 关键修复（2026-08-31 第三起事故）：给每个 webview partition session 注入 preload。
-        // 之前 preload 只注册在 session.defaultSession，而 webview 用的是独立 partition（persist:sub-<id>），
-        // 独立 session 拿不到 defaultSession 的 preload → guest 里没有 dshBridge/clawAPI/hermesAPI 桥，
-        // 导致 U-DeepSeek/U-Claw/U-Hermes 等真实本地子系统降级成「演示模式」。
-        // 这里给每个 partition 单独注册 preload，恢复真实本地运行。
-        try {
-          s.registerPreloadScript({
-            filePath: path.join(__dirname, 'preload.js'),
-            type: 'frame',
-          });
-        } catch (e) { _log('WARN', `[RM] partition ${id} preload 注入失败: ${e.message}`); }
+        // B3：仅「过渡档」显式允许 preload 的子系统才注册注入（旧行为=全量注入，现收为按档开闸）。
+        const prof = webviewProfile(id);
+        if (prof.preload) {
+          try {
+            s.registerPreloadScript({
+              filePath: path.join(__dirname, 'preload.js'),
+              type: 'frame',
+            });
+            _log('WARN', `[RM] 子系统 ${id} 走过渡档（preload 注入${prof.sandbox ? '' + '，沙箱开' : '，沙箱关'}），非缺省安全配置，宿主需在档位表显式确认`);
+          } catch (e) { _log('WARN', `[RM] partition ${id} preload 注入失败: ${e.message}`); }
+        }
         partitionSessions.set(id, s);
       }
       catch (e) { _log('WARN', `[RM] partition 创建失败 ${id}: ${e.message}`); }
     }
-    _log('INFO', `[RM] 资源管家已启动：${SUB_IDS.length} 个子系统 partition（已注入 preload），上限${PARAMS.MAX_ACTIVE} 软限${PARAMS.SOFT_LIMIT} 水位${PARAMS.MEM_SOFT_MB}MB 熔断${PARAMS.CRASH_LIMIT}次/10min`);
+    _log('INFO', `[RM] 资源管家已启动：${SUB_IDS.length} 个子系统 partition，上限${PARAMS.MAX_ACTIVE} 软限${PARAMS.SOFT_LIMIT} 水位${PARAMS.MEM_SOFT_MB}MB 熔断${PARAMS.CRASH_LIMIT}次/10min`);
   };
   if (app.isReady()) doInit();
   else app.whenReady().then(doInit).catch((e) => _log('ERROR', `[RM] whenReady init fail: ${e.message}`));
 
-  // 双保险（2026-08-31）：显式给 webview 的 webPreferences 注入 preload。
-  // session.registerPreloadScript 对 webview guest 的注入受 sandbox 限制可能不稳定，
-  // 这里通过 will-attach-webview 直接给每个 webview 指定 preload 路径，确保 dshBridge/clawAPI/hermesAPI 一定注入。
-  app.on('will-attach-webview', (_e, webPreferences, _params) => {
+  // B3：will-attach-webview 按子系统档位配置，取代旧「全量关沙箱＋全量注 preload」。
+  // 归属识别：webview 元素 attributes 经 params 透传（partition="persist:sub-<id>"）。
+  // 缺省最严档=沙箱开、不注 preload、无 Node 集成；仅档位表显式登记的子系统保留旧能力（过渡档＋WARN 留痕）。
+  app.on('will-attach-webview', (_e, webPreferences, params) => {
     try {
-      if (!webPreferences.preload) {
-        webPreferences.preload = path.join(__dirname, 'preload.js');
+      const part = String((params && params.partition) || '');
+      const m = part.match(/^persist:sub-(.+)$/);
+      const prof = webviewProfile(m ? m[1] : '');
+      const changed = applyProfile(webPreferences, prof, path.join(__dirname, 'preload.js'));
+      // 过渡档关沙箱留痕（旧注释动机：VM/无独显 SIGKILL，B4 验证启动参数替代后应清零）
+      if (webPreferences.sandbox === false) {
+        _log('WARN', `[RM] webview ${m ? m[1] : '未知分区'} 沙箱关闭（过渡档）。VM 崩溃应优先用启动参数规避（B4），此档需宿主显式登记。`);
       }
-      // 根因修复（2026-09-05 welcome 反复 killed 老问题）：VM/无独显环境下，
-      // webview guest 的渲染进程沙箱不稳定，会被系统以 SIGKILL 终止（reason='killed', exitCode=1）。
-      // 对所有子系统 webview 显式关闭沙箱。preload 走 unsandboxed 路径，注入也更稳定。
-      webPreferences.sandbox = false;
+      if (changed.length) _log('WARN', `[RM] webview ${m ? m[1] : '未知分区'} 档位调整：${changed.join('、')}`);
     } catch (e) { _log('WARN', `[RM] will-attach-webview 配置失败: ${e.message}`); }
   });
 
