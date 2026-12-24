@@ -369,6 +369,21 @@ class McpHub {
     return await conn.callTool(String(toolName), args, timeoutMs);
   }
 
+  // 某服务端的应用界面清单（只列不取件，便宜，给设置页 / 产物区做列表用）
+  async listUiResources(serverId) {
+    const sid = sanitizeServerId(serverId);
+    const conn = this.conns.get(sid);
+    if (!conn) throw new Error('服务端未连接: ' + sid);
+    if (!Array.isArray(conn.resources) || !conn.resources.length) {
+      try { await conn.listResources(); } catch (e) {
+        // 服务端没实现 resources/* ⇒ 视为「没有界面」，不抛（免得整页报错）
+        const s = String((e && e.message) || '');
+        if (!/-32601|method not found|未实现|not supported/i.test(s)) throw e;
+      }
+    }
+    return conn.uiResources();
+  }
+
   async closeAll() {
     const list = [...this.conns.values()];
     this.conns.clear();
@@ -469,6 +484,8 @@ class McpHub {
         if (ent.serverId !== sid) continue;
         tools.push({ name: full, remote: ent.remoteName, risky: ent.risky, title: ent.title });
       }
+      // 把「有没有应用界面」一并报给界面 —— 设置页能标出「这个工具会出界面」
+      const uiResources = conn ? conn.uiResources() : [];
       // 把「是否缺授权」「有没有存过令牌」一并报给界面 ——
       //   否则前端只能看到一句 error，没法判断该显示「重试」还是「一键授权」。
       const hasToken = !!(this.auth && this.auth.store && this.auth.store.get(sid));
@@ -496,6 +513,9 @@ class McpHub {
         tokenAutoRenew: !!(tk && tk.autoRenew),
         reauthRequired: !!(tk && tk.reauthRequired),
         reauthReason: tk ? (tk.reauthReason || '') : '',
+        // 应用界面（ui:// 资源）—— 数量 + 清单，产物区首屏不用再单独问一次
+        uiCount: uiResources.length,
+        uiResources,
         serverUrl: String(tc.url || (s && s.url) || ''),
         connectedAt: conn ? conn.connectedAt : 0,
       };

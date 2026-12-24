@@ -10,7 +10,7 @@
 <div align="center">
 
 <a href="LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.2.0-185FA5?style=flat-square" alt="Version" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.3.0-185FA5?style=flat-square" alt="Version" /></a>
 <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
 <a href="https://www.electronjs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Electron-3%20Layers-47848F?style=flat-square" alt="Electron" /></a>
 <a href="https://github.com/ai-autobuddy/autobuddy-framework#十接入路径" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/MCP-Ready-7C3AED?style=flat-square" alt="MCP Ready" /></a>
@@ -47,7 +47,7 @@
 | 🎯 定位 | 本地优先、可插拔的智能体宿主框架（框架层，不含子系统业务实现） |
 | 📜 许可 | Apache-2.0（商标与品牌资产不在授权范围内） |
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
-| 🔖 版本 | `v0.2.0` ・ 安全加固 ＋ 框架层能力回流 |
+| 🔖 版本 | `v0.3.0` ・ 范围收敛 ＋ 框架层增量同步 |
 | 📦 当前批次 | 30 个核心模块 + 3 个真机可跑脚本 + 1 个接入示例 |
 | 🌐 官网 | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
 | 🖥️ 在线体验 | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
@@ -165,7 +165,7 @@ curl http://127.0.0.1:5180/health     # {"ok":true,...}
 curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 ```
 
-▪ `npm run verify` 克隆后实测输出：`core/ 19 modules`、`server/ 11 modules`、`30 modules / 632 KB`、`OK` —— 看到 `OK` 就说明环境对了（KB 数按检出行尾计算，Windows 本地 CRLF 检出会略高，属正常）
+▪ `npm run verify` 克隆后实测输出：`core/ 19 modules`、`server/ 11 modules`、`30 modules / 641 KB`、`OK` —— 看到 `OK` 就说明环境对了（KB 数按检出行尾计算，Windows 本地 CRLF 检出会略高，属正常）
 ▪ 端口可用 `AB_FRAMEWORK_PORT` 覆盖，监听地址可用 `AB_FRAMEWORK_HOST` 覆盖
 ▪ 除 `qrcode` 外**无运行时依赖**；`better-sqlite3` 是可选依赖，装不上会自动降级，不影响任何功能
 

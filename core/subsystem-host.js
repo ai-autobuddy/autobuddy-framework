@@ -34,7 +34,13 @@ const DEFAULT_NAV_THROTTLE = 90 * 1000;
 function initSubsystemHost(opts) {
   if (opts && opts.log) _log = opts.log;
   if (opts && opts.window) _win = opts.window;
+  // 故障现场回调：壳级崩溃时把「这个子系统崩之前最后在报什么」一并带出去。
+  // 默认是空函数 —— 不传 onFault 时行为与改动前逐字等价，老调用点零影响。
+  if (opts && typeof opts.onFault === 'function') _onFault = opts.onFault;
 }
+// 故障上报钩子：子系统 id + 起因 + 是否熔断。
+let _onFault = () => {};
+function _fault(id, why, fused) { try { _onFault(String(id || ''), String(why || ''), !!fused); } catch (_) {} }
 function setWindow(win) { _win = win || null; }
 function _ok() { return !!(_win && !_win.isDestroyed()); }
 function _wcAlive(view) { try { return !!(view && view.webContents && !view.webContents.isDestroyed()); } catch (_) { return false; } }
@@ -95,6 +101,8 @@ function _installHooks(rec, opts) {
     const fused = n >= limit;
     _log('ERROR', `[HOST] ${rec.id} 渲染进程退出: ${JSON.stringify(details)}（10min第${n}次${fused ? '，已熔断' : ''}）`);
     _pub('host.crash', { id: rec.id, kind: 'view', reason: details && details.reason, crashes: n, fused });
+    // 崩溃瞬间把现场带出去 —— 页面内存随进程一起没了，这是唯一能抢救现场的时刻。
+    _fault(rec.id, 'render-process-gone:' + ((details && details.reason) || 'unknown'), fused);
     if (!fused && opts && opts.autoReload !== false) {
       setTimeout(() => {
         try {
@@ -105,7 +113,11 @@ function _installHooks(rec, opts) {
       }, 1200);
     }
   });
-  wc.on('unresponsive', () => _log('ERROR', `[HOST] ${rec.id} unresponsive（渲染进程无响应）`));
+  wc.on('unresponsive', () => {
+    _log('ERROR', `[HOST] ${rec.id} unresponsive（渲染进程无响应）`);
+    // 无响应往往发生在死循环/大计算，此前的日志就是唯一线索
+    _fault(rec.id, 'unresponsive', false);
+  });
 }
 
 // 登记一个「已在别处创建」的 WebContentsView，纳入统一管理
@@ -238,6 +250,7 @@ function reportCrash(id, reason) {
   _log('ERROR', `[HOST] ${id} 崩溃上报（跨宿主总账）：reason=${reason}（10min第${n}次${fused ? '，已熔断' : ''}）`);
   // fused=true = 已达熔断上限（管理器侧兜底策略：渲染进程据此停止自动恢复）
   _pub('host.crash', { id, kind: rec.kind, reason, crashes: n, fused, crossHost: true });
+  _fault(id, 'webview-crash:' + (reason || 'unknown'), fused);
   return { ok: true, crashes: n, fused };
 }
 // 熔断状态查询（单一决策点的读出口）：供 resource-manager / 监控复用同一判定，避免双标准
@@ -371,6 +384,8 @@ try {
     show: show,
     hide: hide,
     setBounds: setBounds,
+    // 多标签要能「真关掉」—— 只 hide 会把页留在宿主册子里，列表永远显示还在
+    destroy: destroy,
     // 用包装函数而不是直接传 _log：_log 会被 initSubsystemHost 替换，传引用会永远指向空函数
     log: (lv, m) => { try { _log(lv, m); } catch (_) {} },
   });

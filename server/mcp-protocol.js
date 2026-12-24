@@ -2,16 +2,19 @@
 // Copyright 2026 DaNiu AI Intelligent Technology
 // AutoBuddy 真 MCP 协议层（· P0-1）
 // 职责：按 Model Context Protocol 规范做「真协议」客户端 —— 不是内部工具换皮。
-//   ① JSON-RPC 2.0 编解码（request / response / notification / error）
-//   ② initialize 握手（协议版本三档自动降级 + notifications/initialized 收尾）
-//   ③ tools/list 分页发现（cursor 翻页，硬上限防爆）
-//   ④ tools/call 调用 + 结果归一（text / image / resource / resource_link / structuredContent）
-//   ⑤ 双传输：stdio（本地子进程，换行分隔 JSON）｜http（POST，兼容 SSE data: 帧与 session 头）
+// ① JSON-RPC 2.0 编解码（request / response / notification / error）
+// ② initialize 握手（协议版本三档自动降级 + notifications/initialized 收尾）
+// ③ tools/list 分页发现（cursor 翻页，硬上限防爆）
+// ④ tools/call 调用 + 结果归一（text / image / resource / resource_link / structuredContent）
+// ⑤ 双传输：stdio（本地子进程，换行分隔 JSON）｜http（POST，兼容 SSE data: 帧与 session 头）
+// ⑥ resources/list + resources/read —— MCP 应用界面（ui:// 资源）的取件通道
+//    · 规范里「应用界面」就是一段 ui:// 的 text/html 资源，靠 resources/read 取回正文；
+//    · 工具结果里 _meta.ui.resourceUri 指向它 —— 只认这个字段，不猜、不做名称启发。
 //
 // 设计铁律：
-//   ▪ 协议层不做业务判断，不认识 AutoBuddy 的工具表；只负责「连上、握手、列工具、调工具」。
-//   ▪ 任何异常都必须能表达成 Error 抛给上层，绝不让子进程/网络挂死拖住 BFF 主线程。
-//   ▪ 不依赖任何第三方包，只用 Node 内置能力（子进程 + 内置 fetch）。
+// ▪ 协议层不做业务判断，不认识 AutoBuddy 的工具表；只负责「连上、握手、列工具、调工具」。
+// ▪ 任何异常都必须能表达成 Error 抛给上层，绝不让子进程/网络挂死拖住 BFF 主线程。
+// ▪ 不依赖任何第三方包，只用 Node 内置能力（子进程 + 内置 fetch）。
 
 'use strict';
 
@@ -25,6 +28,8 @@ const MCP_DEFAULT_TIMEOUT = 60000;
 const MCP_MAX_TIMEOUT = 600000;
 const MCP_MAX_LIST_PAGES = 5;      // tools/list 最多翻 5 页
 const MCP_MAX_TOOLS_PER_SERVER = 80;
+const MCP_MAX_RESOURCES_PER_SERVER = 60;   // resources/list 上限，与应用界面数量上限同量级
+const MCP_MAX_UI_BYTES = 2 * 1024 * 1024;   // 单个应用界面正文上限 2MB（超了就 fail-closed 看源码）
 const MCP_MAX_LINE_BYTES = 8 * 1024 * 1024;   // 单行超 8MB 视为脏数据，丢弃防内存涨爆
 
 class McpRpcError extends Error {
@@ -37,8 +42,8 @@ class McpRpcError extends Error {
 }
 
 // （P25 二档）：端点要求授权时专用的错误。
-//   为什么不能只抛「MCP HTTP 401」：上层分不清「坏了」和「还没授权」——
-//   前者该报错，后者该请用户点一下「同意」。分开表达，界面才能给出正确的那一个动作。
+// 为什么不能只抛「MCP HTTP 401」：上层分不清「坏了」和「还没授权」——
+// 前者该报错，后者该请用户点一下「同意」。分开表达，界面才能给出正确的那一个动作。
 class McpAuthRequiredError extends Error {
   constructor(msg, info) {
     super(msg || '该端点需要先授权');
@@ -97,7 +102,7 @@ class StdioTransport {
     const args = Array.isArray(this.cfg.args) ? this.cfg.args.map(String) : [];
     const env = Object.assign({}, process.env, (this.cfg.env && typeof this.cfg.env === 'object') ? this.cfg.env : {});
     // 铁律：桌面壳宿主环境会注入这两个变量 —— 前者让 Electron 把自己当 Node 跑（秒退无日志），
-    //   后者会把宿主预置的 --require 脚本塞进子进程。传给第三方 MCP 服务端会引发莫名称失败，一律剔除。
+    // 后者会把宿主预置的 --require 脚本塞进子进程。传给第三方 MCP 服务端会引发莫名称失败，一律剔除。
     delete env.ELECTRON_RUN_AS_NODE;
     delete env.NODE_OPTIONS;
 
@@ -263,7 +268,7 @@ class HttpTransport {
       'Accept': 'application/json, text/event-stream',
     }, this.headers);
     // 授权令牌是会过期的活凭证 —— 每次请求都向 BFF 现要一份最新的，
-    //   而不是建连时把 Bearer 拷死进 headers（那样令牌一过期，整条连接只能推倒重连）。
+    // 而不是建连时把 Bearer 拷死进 headers（那样令牌一过期，整条连接只能推倒重连）。
     if (typeof this.cfg.getAuthHeaders === 'function') {
       try {
         const dyn = await this.cfg.getAuthHeaders();
@@ -285,7 +290,7 @@ class HttpTransport {
       if (!r.ok) {
         const www = (r.headers && typeof r.headers.get === 'function' && r.headers.get('www-authenticate')) || '';
         // 401 一律视为「需要授权」；403 只有在服务端明确给了 WWW-Authenticate 时才算
-        //   （否则可能只是权限不足，不该把用户一遍遍引去授权）
+        // （否则可能只是权限不足，不该把用户一遍遍引去授权）
         if (r.status === 401 || (r.status === 403 && www)) {
           throw new McpAuthRequiredError('该端点需要授权后才能使用（HTTP ' + r.status + '）', {
             status: r.status,
@@ -365,7 +370,7 @@ function toOpenAITool(serverId, tool) {
 }
 
 // 高危判定：先信服务端注解（规范 annotations），注解缺失才退到名称启发
-//   只读类注解 readOnlyHint=true → 安全；destructiveHint=true 或 readOnlyHint=false → 高危
+// 只读类注解 readOnlyHint=true → 安全；destructiveHint=true 或 readOnlyHint=false → 高危
 const MCP_RISKY_NAME_RE = /(write|create|update|delete|remove|drop|destroy|truncate|reset|format|exec|execute|run|shell|cmd|command|kill|terminate|move|rename|chmod|chown|install|uninstall|deploy|push|upload|send|post|put|patch|edit|insert|append|commit|merge|approve|pay|transfer|withdraw)/i;
 function isRiskyTool(tool) {
   const ann = (tool && tool.annotations) || null;
@@ -382,12 +387,53 @@ function isRiskyTool(tool) {
   return false;
 }
 
+// ===== MCP 应用界面（ui:// 资源）识别 ==============================
+// 规范里「应用界面」的判定只有一条可靠依据：**工具结果或工具定义里的 `_meta.ui.resourceUri`**，
+// 形如 `ui://server-id/widget-name`。除此之外还有两个官方字段要一并认：
+// ▪ `_meta.ui.visibility` —— ['model'|'app']，'app' 表示这块界面只给人看、不给模型读
+// ▪ `_meta['ui/resourceUri']` —— 部分早期服务端把斜杠写成斜杠式键名（两种都见过，一并兼容）
+// 铁律：**只认字段，不按名字猜**。工具名叫 render_widget 但没给 resourceUri 的，一律当普通工具，
+// 否则会把一堆纯文本工具误判成「有界面」，用户点了发现是空白页 —— 比不显示更糟。
+function pickUiMeta(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  const m = obj._meta;
+  if (!m || typeof m !== 'object') return null;
+  const ui = (m.ui && typeof m.ui === 'object') ? m.ui : null;
+  const uri = String(
+    (ui && ui.resourceUri) || m['ui/resourceUri'] || m.resourceUri || ''
+  ).trim();
+  if (!/^ui:\/\//i.test(uri)) return null;
+  const vis = Array.isArray(ui && ui.visibility) ? ui.visibility.map(String) : null;
+  return {
+    resourceUri: uri,
+    // 没写 visibility ⇒ 按规范默认 ['model','app']（既给模型看也给界面看）
+    visibility: vis && vis.length ? vis : ['model', 'app'],
+    // 'app' only ⇒ 这块界面不给模型读正文，模型只该拿到一句「界面已展示」的占位
+    appOnly: !!(vis && vis.length && vis.indexOf('model') < 0),
+  };
+}
+
+// 从工具定义里取应用界面信息（tools/list 时就要知道，界面才能提前标出「这个工具有界面」）
+function toolUiMeta(tool) {
+  const a = pickUiMeta(tool);
+  if (a) return a;
+  // 也兼容挂在 outputSchema 上的写法（少数服务端这么放）
+  return pickUiMeta(tool && tool.outputSchema) || null;
+}
+
 // 调用结果归一成本系统统一的 { summary, content, raw }
+// 变化：当结果里带 ui:// 应用界面时，额外吐一个 raw.ui = { resourceUri, visibility, html? }
+// · 不给模型塞 HTML 正文（那是几万字符的界面代码，塞进去白烧上下文且模型也读不懂）
+// · content 里只留一行可读占位，模型知道「有个界面给用户看了」即可
 function normalizeCallResult(res) {
   const isError = !!(res && res.isError);
   const parts = Array.isArray(res && res.content) ? res.content : [];
   const texts = [];
   let images = 0;
+  let ui = null;
+  // 工具结果顶层的 _meta 就是应用界面的声明位置（规范原文：CallToolResult._meta.ui）
+  const topUi = pickUiMeta(res);
+  if (topUi) ui = { resourceUri: topUi.resourceUri, visibility: topUi.visibility, appOnly: topUi.appOnly, html: null, inline: false };
   for (const p of parts) {
     if (!p || typeof p !== 'object') continue;
     if (p.type === 'text') {
@@ -399,18 +445,38 @@ function normalizeCallResult(res) {
       texts.push('[音频输出 ' + (p.mimeType || 'audio') + ']');
     } else if (p.type === 'resource') {
       const rr = p.resource || {};
+      // 内联回来的 ui:// 资源（部分服务端把界面正文直接塞在结果里，省一次 resources/read）
+      if (/^ui:\/\//i.test(String(rr.uri || '')) && rr.text) {
+        if (!ui) ui = { resourceUri: String(rr.uri), visibility: ['model', 'app'], appOnly: false, html: null, inline: false };
+        else if (!ui.resourceUri) ui.resourceUri = String(rr.uri);
+        ui.html = String(rr.text);
+        ui.inline = true;
+        ui.mimeType = String(rr.mimeType || 'text/html');
+        texts.push('[应用界面 ' + rr.uri + ']（已在右侧产物面板渲染，正文不重复贴出）');
+        continue;
+      }
       texts.push('[资源 ' + (rr.uri || '') + ']' + (rr.text ? '\n' + String(rr.text) : ''));
     } else if (p.type === 'resource_link') {
+      if (/^ui:\/\//i.test(String(p.uri || ''))) {
+        if (!ui) ui = { resourceUri: String(p.uri), visibility: ['model', 'app'], appOnly: false, html: null, inline: false };
+        texts.push('[应用界面 ' + p.uri + ']' + (p.name ? ' ' + p.name : ''));
+        continue;
+      }
       texts.push('[资源链接 ' + (p.uri || '') + ']' + (p.name ? ' ' + p.name : ''));
     } else {
       texts.push(JSON.stringify(p).slice(0, 2000));
     }
+  }
+  // app-only 界面：正文不进模型上下文（规范意图），只留一句占位
+  if (ui && ui.appOnly && ui.html) {
+    ui.htmlForModel = '';   // 明确不留，防上层误用
   }
   let content = texts.join('\n').trim();
   if (!content) {
     if (res && res.structuredContent) content = JSON.stringify(res.structuredContent, null, 2).slice(0, 8000);
     else content = res == null ? '（工具无返回内容）' : String(JSON.stringify(res)).slice(0, 4000);
   }
+  if (ui && !content) content = '[应用界面 ' + ui.resourceUri + ']';
   const summary = (isError ? 'MCP 工具返回错误：' : '') + content.replace(/\s+/g, ' ').slice(0, 90);
   return {
     summary,
@@ -420,6 +486,7 @@ function normalizeCallResult(res) {
       isError,
       images,
       structured: (res && res.structuredContent) || null,
+      ui: ui || null,
     },
   };
 }
@@ -434,6 +501,7 @@ class McpConnection {
     this.timeout = clampTimeout(this.cfg.timeout);
     this.tp = null;
     this.tools = [];
+    this.resources = [];       // resources/list 结果（其中 ui:// 的即应用界面）
     this.serverInfo = null;
     this.protocolVersion = '';
     this.status = 'idle';
@@ -527,6 +595,86 @@ class McpConnection {
     return normalizeCallResult(r);
   }
 
+  // ===== 应用界面取件 =============================================
+  // resources/list：摸清这个服务端提供哪些资源（界面 = 其中 uri 以 ui:// 开头那一批）
+  // 规范允许服务端不实现（回 -32601 方法未实现）⇒ 那就当「没有资源」，不报错、不影响主流程。
+  async listResources() {
+    const out = [];
+    let cursor = null;
+    for (let page = 0; page < MCP_MAX_LIST_PAGES; page++) {
+      const params = cursor ? { cursor } : {};
+      let r = null;
+      try {
+        r = await this._rpc('resources/list', params, this.timeout);
+      } catch (e) {
+        const s = String((e && e.message) || '') + ' ' + JSON.stringify((e && e.data) || '');
+        // -32601 / 方法未实现：该服务端就是没有资源能力，安静收场
+        if (/-32601|method not found|未实现|not supported/i.test(s) || (e && e.code === -32601)) break;
+        throw e;
+      }
+      const arr = Array.isArray(r && r.resources) ? r.resources : [];
+      for (const it of arr) {
+        if (!it || typeof it !== 'object' || !it.uri) continue;
+        out.push(it);
+        if (out.length >= MCP_MAX_RESOURCES_PER_SERVER) break;
+      }
+      if (out.length >= MCP_MAX_RESOURCES_PER_SERVER) break;
+      cursor = (r && r.nextCursor) ? String(r.nextCursor) : null;
+      if (!cursor) break;
+    }
+    this.resources = out;
+    return out;
+  }
+
+  // 已探测到的应用界面清单（只挑 ui:// 的，并带上 MIME 与标题供界面列表展示）
+  uiResources() {
+    return (this.resources || [])
+      .filter((r) => /^ui:\/\//i.test(String(r.uri || '')))
+      .map((r) => ({
+        uri: String(r.uri),
+        name: String(r.name || r.title || r.uri),
+        title: String(r.title || r.name || r.uri),
+        mimeType: String(r.mimeType || 'text/html'),
+        description: String(r.description || ''),
+        size: Number(r.size) || 0,
+      }));
+  }
+
+  // resources/read：取一块资源的正文。返回 { uri, mimeType, text, html, bytes, blobs }
+  // 规范返回 contents 数组，元素可能是 { text } 或 { blob }（base64）。
+  // **只做取件，不做消毒**：HTML 的隔离渲染由前端沙箱负责（data: 载体 + opaque origin）。
+  async readResource(uri, timeoutMs) {
+    const u = String(uri || '').trim();
+    if (!u) throw new Error('resources/read 缺少 uri');
+    const tmo = clampTimeout(timeoutMs || this.timeout);
+    const r = await this._rpc('resources/read', { uri: u }, tmo);
+    const arr = Array.isArray(r && r.contents) ? r.contents : [];
+    let text = '';
+    let mimeType = '';
+    let blobs = 0;
+    let bytes = 0;
+    for (const c of arr) {
+      if (!c || typeof c !== 'object') continue;
+      if (!mimeType && c.mimeType) mimeType = String(c.mimeType);
+      if (typeof c.text === 'string') {
+        text += c.text;
+      } else if (typeof c.blob === 'string') {
+        // 界面资源理论上只该是 text/html；真收到二进制也不内联，只计数 + 如实报告
+        blobs++;
+      }
+    }
+    bytes = Buffer.byteLength(text, 'utf8');
+    const isHtml = /html/i.test(mimeType) || /^\s*<(!doctype|html)/i.test(text);
+    return {
+      uri: u,
+      mimeType: mimeType || (isHtml ? 'text/html' : 'text/plain'),
+      text,
+      html: isHtml ? text : '',
+      bytes,
+      blobs,
+    };
+  }
+
   async close() {
     const tp = this.tp;
     this.tp = null;
@@ -547,6 +695,9 @@ module.exports = {
   toOpenAITool,
   isRiskyTool,
   normalizeCallResult,
+  pickUiMeta,
+  toolUiMeta,
+  MCP_MAX_UI_BYTES,
   sanitizeServerId,
   safeToolName,
   clampTimeout,

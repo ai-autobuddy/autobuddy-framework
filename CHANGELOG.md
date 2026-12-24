@@ -6,7 +6,9 @@
 
 ---
 
-## [Unreleased]
+## [0.3.0] - 2026-12-25
+
+框架层范围收敛后的首个次版本。**含破坏性变更**（模块数 35 → 30，见下方「仓库范围收敛」），既有 30 个模块的导出与调用形态保持兼容。
 
 ### 变更
 
@@ -14,6 +16,11 @@
 ▪ **仓库范围收敛（第二批 · 框架层收口）**：移出只服务「超级直播」「短视频」两个子系统的 5 个业务专用模块（`udl-engine-guide.js`、`udl-engine-installer.js`、`udl-engine-guide-preload.js`、`udl-preload.js`、`usv-preload.js`，合计约 1,700 行）。这些属子系统业务实现，按「框架层不开源业务」的边界留在私有仓。当前仓库为 `core/` 19 个模块 ＋ `server/` 11 个模块，共 **30 个模块**；`npm run verify` 报告 `30 modules / 632 KB`（LF 检出）
 ▪ **接入文档补齐**：新增 [docs/integration-guide.md](docs/integration-guide.md)（五层接入顺序、每层最小代码、模块职责与 Electron 依赖表、能力边界、常见问题）与 [docs/README.md](docs/README.md) 文档索引；新增可运行示例 `examples/sample-minimal-host/`（任务总线并发与超时归还）
 ▪ **README 首页重排**：把「快速开始」前移到第三章并补一段完整可运行的编排示例；模块对 Electron 的依赖按「可在纯 Node 加载 / 硬依赖 Electron」逐文件实测标注
+
+### 新增（框架层增量同步）
+
+▪ **子系统宿主故障回调**：`core/subsystem-host.js` 新增可选的 `onFault(id, why, fused)` 回调，渲染进程退出、无响应、webview 崩溃时把现场带出；不传时行为与改动前逐字等价，老调用点零影响
+▪ **MCP 应用界面（ui:// 资源）**：`server/mcp-protocol.js` 与 `server/mcp-hub.js` 按 MCP 规范补齐 `ui://` 应用界面的识别、取件与上报 —— 认 `_meta.ui.resourceUri` 字段（不按名称猜），提供 `resources/list`、`resources/read` 取件通道与 `listUiResources()`，服务端状态新增 `uiCount` / `uiResources`；`appOnly` 界面正文不进模型上下文
 
 ### 说明
 
