@@ -65,6 +65,9 @@ function cmpVersion(a, b) {
   return 0;
 }
 
+const UPDATE_MANIFEST_MAX_BYTES = 512 * 1024;
+const UPDATE_PACKAGE_MAX_BYTES = 4 * 1024 * 1024 * 1024; // 覆盖常规安装器，同时阻断无界磁盘写入
+
 function createUpdater(ctx) {
   const {
     app, log, ipcMain, BrowserWindow, dialog, shell,
@@ -134,11 +137,23 @@ function createUpdater(ctx) {
         res.resume();
         return finish(new Error('清单请求失败 HTTP ' + res.statusCode));
       }
-      let buf = '';
-      res.setEncoding('utf8');
-      res.on('data', (c) => { buf += c; if (buf.length > 512 * 1024) { req.destroy(); finish(new Error('清单体积异常')); } });
+      const chunks = [];
+      let bytes = 0;
+      const declared = Number(res.headers['content-length'] || 0);
+      if (declared > UPDATE_MANIFEST_MAX_BYTES) {
+        res.destroy();
+        return finish(new Error('清单声明体积超过 ' + UPDATE_MANIFEST_MAX_BYTES + ' 字节上限'));
+      }
+      res.on('data', (c) => {
+        if (done) return;
+        bytes += c.length;
+        if (bytes > UPDATE_MANIFEST_MAX_BYTES) { res.destroy(); req.destroy(); finish(new Error('清单实际体积超过上限')); return; }
+        chunks.push(c);
+      });
+      res.on('error', (e) => finish(e));
       res.on('end', () => {
-        try { finish(null, JSON.parse(buf)); } catch (e) { finish(new Error('清单不是合法 JSON')); }
+        if (done) return;
+        try { finish(null, JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (e) { finish(new Error('清单不是合法 JSON')); }
       });
     });
     req.on('timeout', () => { req.destroy(); finish(new Error('清单请求超时')); });
@@ -194,6 +209,9 @@ function createUpdater(ctx) {
       const expectMd5 = String(j.md5 || '').toLowerCase();
       const expectSha256 = String(j.sha256 || '').toLowerCase();
       const expectSize = Number(j.size) || 0;
+      if (expectSize < 0 || !Number.isSafeInteger(expectSize) || expectSize > UPDATE_PACKAGE_MAX_BYTES) {
+        return resolve({ ok: false, error: '清单安装包大小不合法或超过 ' + UPDATE_PACKAGE_MAX_BYTES + ' 字节硬上限' });
+      }
 
       // 出行前先把地址卡死：https + 非内网
       try { assertUpdatableUrl(url, '安装包地址'); } catch (e) { return resolve({ ok: false, error: e.message }); }
@@ -215,9 +233,20 @@ function createUpdater(ctx) {
       let received = 0;
       let lastEmit = 0;
       let done = false;
+      let activeWs = null;
+      let finishPending = false;
 
       const finish = (err) => {
         if (done) return;
+        // Windows 不能在文件句柄仍打开时可靠删除 .part；先关流再统一清理。
+        if (err && activeWs && !activeWs.closed) {
+          if (!finishPending) {
+            finishPending = true;
+            activeWs.once('close', () => { activeWs = null; finishPending = false; finish(err); });
+            try { activeWs.destroy(); } catch (_) {}
+          }
+          return;
+        }
         done = true;
         st.downloading = false;
         if (err) {
@@ -252,10 +281,31 @@ function createUpdater(ctx) {
             res.resume();
             return finish(new Error('下载失败 HTTP ' + res.statusCode));
           }
-          const total = Number(res.headers['content-length']) || expectSize || 0;
-          const ws = fs.createWriteStream(part);
+          const declared = Number(res.headers['content-length'] || 0);
+          const total = declared || expectSize || 0;
+          const limit = expectSize || UPDATE_PACKAGE_MAX_BYTES;
+          if ((declared && declared > limit) || total > UPDATE_PACKAGE_MAX_BYTES) {
+            res.destroy();
+            return finish(new Error('安装包声明大小超过下载额度 ' + limit + ' 字节，已中止'));
+          }
+          // 边下边算摘要，禁止为校验把数 GB 安装包一次性读进内存。
+          const md5Hash = crypto.createHash('md5');
+          const sha256Hash = crypto.createHash('sha256');
+          const ws = fs.createWriteStream(part, { flags: 'w' });
+          activeWs = ws;
+          let writing = true;
+          const abortWrite = (err) => {
+            if (done) return;
+            writing = false;
+            try { res.destroy(); } catch (_) {}
+            finish(err);
+          };
           res.on('data', (chunk) => {
+            if (done || !writing) return;
             received += chunk.length;
+            if (received > limit) return abortWrite(new Error('安装包实际大小超过下载额度 ' + limit + ' 字节，已中止'));
+            md5Hash.update(chunk);
+            sha256Hash.update(chunk);
             const now = Date.now();
             if (now - lastEmit > 300) {
               lastEmit = now;
@@ -263,30 +313,22 @@ function createUpdater(ctx) {
               try { if (ctx.setProgress) ctx.setProgress(total ? received / total : -1); } catch (_) {}
               notify({ type: 'progress', received, total, percent: pct, version });
             }
-            try { ws.write(chunk); } catch (e) { try { res.destroy(); } catch (_) {} finish(new Error('写盘失败: ' + e.message)); }
           });
-          res.on('end', () => {
-            ws.end(() => {
-              // 校验：优先 sha256，其次 md5。两者都缺时前面已经拒了，走不到这里。
-              let md5 = '';
-              let sha256 = '';
-              try {
-                const buf = fs.readFileSync(part);
-                md5 = crypto.createHash('md5').update(buf).digest('hex');
-                sha256 = crypto.createHash('sha256').update(buf).digest('hex');
-              } catch (e) { return finish(new Error('校验读取失败: ' + e.message)); }
-              if (expectSha256) {
-                if (sha256 !== expectSha256) {
-                  try { fs.unlinkSync(part); } catch (_) {}
-                  return finish(new Error('安装包校验不通过（sha256 ' + sha256.slice(0, 16) + '… ≠ 清单 ' + expectSha256.slice(0, 16) + '…），已丢弃'));
-                }
-              } else if (expectMd5 && md5 !== expectMd5) {
-                try { fs.unlinkSync(part); } catch (_) {}
+          ws.on('error', (e) => abortWrite(new Error('写盘失败: ' + e.message)));
+          res.pipe(ws);
+          ws.on('finish', () => {
+            if (done || !writing) return;
+            writing = false;
+              activeWs = null;
+              const md5 = md5Hash.digest('hex');
+              const sha256 = sha256Hash.digest('hex');
+              if (expectSha256 && sha256 !== expectSha256) {
+                return finish(new Error('安装包校验不通过（sha256 ' + sha256.slice(0, 16) + '… ≠ 清单 ' + expectSha256.slice(0, 16) + '…），已丢弃'));
+              }
+              if (!expectSha256 && expectMd5 && md5 !== expectMd5) {
                 return finish(new Error('安装包校验不通过（md5 ' + md5 + ' ≠ 清单 ' + expectMd5 + '），已丢弃'));
               }
-              // 尺寸不符同样丢弃（清单给了 size 才判）
               if (expectSize && received !== expectSize) {
-                try { fs.unlinkSync(part); } catch (_) {}
                 return finish(new Error('安装包大小不符（收到 ' + received + ' B，清单 ' + expectSize + ' B），已丢弃'));
               }
               try {
@@ -299,9 +341,9 @@ function createUpdater(ctx) {
               log('INFO', '[UPDATE] 下载完成并通过校验: ' + target + ' (' + received + ' B, ' + (expectSha256 ? 'sha256 ' + sha256.slice(0, 16) + '…' : 'md5 ' + md5) + ')');
               notify({ type: 'downloaded', file: target, version, size: received, md5, sha256 });
               finish(null);
-            });
           });
-          res.on('error', (e) => finish(e));
+          res.on('error', (e) => abortWrite(e));
+          res.on('aborted', () => abortWrite(new Error('下载连接中断')));
         });
         req.on('timeout', () => { req.destroy(); finish(new Error('下载超时')); });
         req.on('error', (e) => finish(e));

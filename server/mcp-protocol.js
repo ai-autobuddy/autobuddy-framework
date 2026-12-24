@@ -31,6 +31,63 @@ const MCP_MAX_TOOLS_PER_SERVER = 80;
 const MCP_MAX_RESOURCES_PER_SERVER = 60;   // resources/list 上限，与应用界面数量上限同量级
 const MCP_MAX_UI_BYTES = 2 * 1024 * 1024;   // 单个应用界面正文上限 2MB（超了就 fail-closed 看源码）
 const MCP_MAX_LINE_BYTES = 8 * 1024 * 1024;   // 单行超 8MB 视为脏数据，丢弃防内存涨爆
+const MCP_MAX_HTTP_BYTES = 8 * 1024 * 1024;   // 单次 JSON/SSE HTTP 响应传输上限（含 JSON 包装）
+
+function tooManyBytes(what, limit) {
+  const e = new Error(what + '超过 ' + limit + ' 字节上限，已拒绝并终止读取');
+  e.code = 'MCP_RESPONSE_TOO_LARGE';
+  return e;
+}
+
+function assertUiBytes(n) {
+  if (n > MCP_MAX_UI_BYTES) throw tooManyBytes('MCP 应用界面资源', MCP_MAX_UI_BYTES);
+}
+
+// fetch 的 text()/arrayBuffer() 会先把整个响应读入内存。流式读取在越限的那个分片
+// 立即取消 body reader，并继续取消原始流，确保背压解除、连接不会悬挂。
+async function readResponseText(res, limit, signal) {
+  if (!res || !res.body || typeof res.body.getReader !== 'function') {
+    throw new Error('当前 MCP HTTP 响应不支持流式读取，已拒绝无上限缓冲');
+  }
+  const declared = Number(res.headers && res.headers.get && res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > limit) {
+    try { await res.body.cancel(); } catch (_) {}
+    throw tooManyBytes('MCP HTTP 响应', limit);
+  }
+  const reader = res.body.getReader();
+  let onAbort = null;
+  const cancel = async () => {
+    try { await reader.cancel(); } catch (_) {}
+    try { await res.body.cancel(); } catch (_) {}
+  };
+  try {
+    if (signal) {
+      onAbort = () => { cancel(); };
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    }
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      const chunk = part.value || new Uint8Array();
+      total += chunk.byteLength;
+      if (total > limit) {
+        await cancel();
+        throw tooManyBytes('MCP HTTP 响应', limit);
+      }
+      chunks.push(chunk);
+    }
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.byteLength; }
+    return new TextDecoder('utf-8').decode(out);
+  } finally {
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+    try { reader.releaseLock(); } catch (_) {}
+  }
+}
 
 class McpRpcError extends Error {
   constructor(message, code, data) {
@@ -285,9 +342,14 @@ class HttpTransport {
       });
       const sid = r.headers && typeof r.headers.get === 'function' ? r.headers.get('mcp-session-id') : '';
       if (sid) this.sessionId = sid;
-      const text = await r.text();
-      if (isNotification) return null;
+      if (isNotification) {
+        // 通知没有需要解析的正文，但仍须取消流，不能留下持续推送的 SSE 连接。
+        try { if (r.body && typeof r.body.cancel === 'function') await r.body.cancel(); } catch (_) {}
+        return null;
+      }
+      // 鉴权错误只保留诊断片段，不读取任意大小的错误页。
       if (!r.ok) {
+        const text = await readResponseText(r, 64 * 1024, ac ? ac.signal : undefined);
         const www = (r.headers && typeof r.headers.get === 'function' && r.headers.get('www-authenticate')) || '';
         // 401 一律视为「需要授权」；403 只有在服务端明确给了 WWW-Authenticate 时才算
         // （否则可能只是权限不足，不该把用户一遍遍引去授权）
@@ -301,6 +363,7 @@ class HttpTransport {
         }
         throw new Error('MCP HTTP ' + r.status + (text ? ': ' + text.slice(0, 300) : ''));
       }
+      const text = await readResponseText(r, MCP_MAX_HTTP_BYTES, ac ? ac.signal : undefined);
       if (!text || !text.trim()) return null;   // 202/204 无体：通知类或无返回
       const ct = (r.headers && r.headers.get('content-type')) || '';
       // SSE：取与本次 id 匹配的那一帧；无匹配则取最后一帧协议消息
@@ -450,6 +513,7 @@ function normalizeCallResult(res) {
         if (!ui) ui = { resourceUri: String(rr.uri), visibility: ['model', 'app'], appOnly: false, html: null, inline: false };
         else if (!ui.resourceUri) ui.resourceUri = String(rr.uri);
         ui.html = String(rr.text);
+        assertUiBytes(Buffer.byteLength(ui.html, 'utf8'));
         ui.inline = true;
         ui.mimeType = String(rr.mimeType || 'text/html');
         texts.push('[应用界面 ' + rr.uri + ']（已在右侧产物面板渲染，正文不重复贴出）');
@@ -657,13 +721,23 @@ class McpConnection {
       if (!c || typeof c !== 'object') continue;
       if (!mimeType && c.mimeType) mimeType = String(c.mimeType);
       if (typeof c.text === 'string') {
+        bytes += Buffer.byteLength(c.text, 'utf8');
+        assertUiBytes(bytes);
         text += c.text;
       } else if (typeof c.blob === 'string') {
-        // 界面资源理论上只该是 text/html；真收到二进制也不内联，只计数 + 如实报告
+        // 界面资源理论上只该是 text/html；真收到二进制也不内联，只计数 + 如实报告。
+        // Base64 长度 3/4 是解码后长度的上界，越限直接拒绝，避免解码分配大 Buffer。
+        const encoded = c.blob.length;
+        const padding = c.blob.endsWith('==') ? 2 : (c.blob.endsWith('=') ? 1 : 0);
+        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(c.blob) || encoded % 4) {
+          throw new Error('MCP 资源包含非法 base64 二进制内容');
+        }
+        bytes += Math.floor(encoded * 3 / 4) - padding;
+        assertUiBytes(bytes);
         blobs++;
       }
     }
-    bytes = Buffer.byteLength(text, 'utf8');
+    assertUiBytes(bytes);
     const isHtml = /html/i.test(mimeType) || /^\s*<(!doctype|html)/i.test(text);
     return {
       uri: u,

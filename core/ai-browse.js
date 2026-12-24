@@ -87,6 +87,58 @@ function safeUrl(raw) {
   return u.toString();
 }
 
+function samePath(a, b) {
+  return process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+}
+
+function pathInside(root, target) {
+  const rel = path.relative(root, target);
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+}
+
+// 截图名只允许 png 文件名，且真实父目录必须留在 SHOT_DIR 下。
+// 默认目录之外的绝对路径、../、目录链接、junction 和文件链接一律拒绝。
+function shotTarget(raw) {
+  const name = String(raw == null ? '' : raw).trim();
+  if (name && (path.isAbsolute(name) || name !== path.basename(name)
+    || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.png$/i.test(name) || name.includes('..'))) {
+    throw new Error('截图 path 只能是当前截图目录里的 .png 文件名，不能包含路径或连续点');
+  }
+  const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  const file = path.resolve(SHOT_DIR, name || ('ai-browse-' + ts + '-' + SHOT_SEQ.n + '.png'));
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+  const root = fs.realpathSync(SHOT_DIR);
+  if (!pathInside(root, file)) throw new Error('截图目标越出截图目录，已拒绝');
+  const parent = fs.realpathSync(path.dirname(file));
+  if (!pathInside(root, parent)) throw new Error('截图真实父目录越出截图目录，已拒绝');
+  try {
+    if (!samePath(fs.realpathSync(file), file)) throw new Error('截图真实目标越出截图目录，已拒绝');
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+  return path.join(parent, path.basename(file));
+}
+
+function writeShot(raw, png) {
+  const file = shotTarget(raw);
+  // 打开目录句柄可约束后续同一目录的写入；Windows 不支持 fd 路径时走独占创建。
+  if (process.platform !== 'win32') {
+    const dirFd = fs.openSync(path.dirname(file), 'r');
+    try {
+      if (!samePath(fs.realpathSync(path.dirname(file)), fs.realpathSync('/proc/self/fd/' + dirFd))) {
+        throw new Error('截图目录在写入前发生变化，已拒绝');
+      }
+    } finally { fs.closeSync(dirFd); }
+  }
+  // 独占创建避免覆盖已有文件或跟随刚被替换的文件链接。
+  fs.writeFileSync(file, png, { flag: 'wx' });
+  if (fs.lstatSync(file).isSymbolicLink()) {
+    try { fs.unlinkSync(file); } catch (_) {}
+    throw new Error('截图目标不能是符号链接');
+  }
+  return file;
+}
+
 function wcOf(view) {
   try {
     if (view && view.webContents && !view.webContents.isDestroyed()) return view.webContents;
@@ -688,17 +740,8 @@ async function actShot(a) {
     let lay = null;
     try { lay = await r.wc.executeJavaScript(JS_LAYOUT, true); } catch (_) { lay = null; }
     SHOT_SEQ.n++;
-    const want = String(a.path || '').trim();
-    let file;
-    if (want) {
-      file = path.isAbsolute(want) ? want : path.join(SHOT_DIR, want);
-    } else {
-      const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-      file = path.join(SHOT_DIR, 'ai-browse-' + ts + '-' + SHOT_SEQ.n + '.png');
-    }
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const png = img.toPNG();
-    fs.writeFileSync(file, png);
+    const file = writeShot(String(a.path || '').trim(), img.toPNG());
+    const png = fs.readFileSync(file);
     let url = '';
     try { url = r.wc.getURL(); } catch (_) {}
     const warns = [];

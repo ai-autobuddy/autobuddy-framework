@@ -5,6 +5,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 let Database;
 try {
@@ -54,9 +55,24 @@ function resolveDataDir() {
 
 /** 目录建好并收紧权限（Windows 走 ACL 语义的 mode 参数是空操作，靠用户目录本身隔离） */
 function ensurePrivateDir(dir) {
-  try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch (_) {}
-  try { if (process.platform !== 'win32') fs.chmodSync(dir, 0o700); } catch (_) {}
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (process.platform !== 'win32') fs.chmodSync(dir, 0o700);
+  } catch (e) {
+    const err = new Error('无法创建或收紧会话数据目录权限: ' + dir + '（' + e.message + '）');
+    err.code = 'SESSION_DATA_DIR_ERROR';
+    err.cause = e;
+    throw err;
+  }
   return dir;
+}
+
+function persistenceError(action, file, cause) {
+  const err = new Error('会话' + action + '失败: ' + file + '（' + cause.message + '）');
+  err.code = action === '读取' ? 'SESSION_READ_FAILED'
+    : action === '删除' ? 'SESSION_DELETE_FAILED' : 'SESSION_SAVE_FAILED';
+  err.cause = cause;
+  return err;
 }
 
 class SessionStore {
@@ -94,6 +110,8 @@ class SessionStore {
         console.log(`[SessionStore] SQLite 模式: ${this.dbPath}`);
       } catch (e) {
         console.warn(`[SessionStore] SQLite 初始化失败: ${e.message}，fallback 到 JSON 文件`);
+        try { if (this.db) this.db.close(); } catch (_) {}
+        this.db = null;
         this.useSqlite = false;
       }
     } else {
@@ -106,20 +124,93 @@ class SessionStore {
   }
 
   _loadJson() {
+    if (!fs.existsSync(this.jsonPath)) return {};
+    let parsed;
     try {
-      if (fs.existsSync(this.jsonPath)) {
-        return JSON.parse(fs.readFileSync(this.jsonPath, 'utf8'));
+      parsed = JSON.parse(fs.readFileSync(this.jsonPath, 'utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('会话 JSON 顶层必须是对象');
+      return parsed;
+    } catch (e) {
+      // 原文件保留证据，绝不把损坏当成空库后由下一次保存覆盖。恢复副本也做解析校验，
+      // 防止坏副本重新把故障掩盖掉；没有可用副本就明确抛错，由用户/宿主决定如何恢复。
+      const quarantine = this.jsonPath + '.corrupt-' + new Date().toISOString().replace(/[:.]/g, '-') + '-' + crypto.randomBytes(4).toString('hex');
+      try { fs.copyFileSync(this.jsonPath, quarantine, fs.constants.COPYFILE_EXCL); } catch (_) {}
+      const backup = this.jsonPath + '.bak';
+      try {
+        const restored = JSON.parse(fs.readFileSync(backup, 'utf8'));
+        if (!restored || typeof restored !== 'object' || Array.isArray(restored)) throw new Error('备份顶层必须是对象');
+        console.error('[SessionStore] 会话 JSON 损坏，已隔离到 ' + quarantine + '，从已验证备份恢复: ' + backup);
+        return restored;
+      } catch (backupError) {
+        const err = persistenceError('读取', this.jsonPath, e);
+        err.code = 'SESSION_JSON_CORRUPT';
+        err.quarantinePath = quarantine;
+        err.backupPath = backup;
+        throw err;
       }
-    } catch {}
-    return {};
+    }
+  }
+
+  _atomicWriteJson(data) {
+    const dir = path.dirname(this.jsonPath);
+    ensurePrivateDir(dir);
+    const text = JSON.stringify(data, null, 2);
+    const tmp = this.jsonPath + '.tmp-' + process.pid + '-' + crypto.randomBytes(6).toString('hex');
+    let fd = null;
+    const cleanup = () => { try { fs.unlinkSync(tmp); } catch (_) {} };
+    try {
+      fd = fs.openSync(tmp, 'wx', 0o600);
+      fs.writeFileSync(fd, text, 'utf8');
+      fs.fsyncSync(fd);
+      fs.closeSync(fd); fd = null;
+
+      // 保留上一份完整文件。tmp/backup 均独占创建，不能跟随攻击者预置的链接。
+      const backup = this.jsonPath + '.bak';
+      if (fs.existsSync(this.jsonPath)) {
+        const backupTmp = backup + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
+        try {
+          fs.copyFileSync(this.jsonPath, backupTmp, fs.constants.COPYFILE_EXCL);
+          try { fs.chmodSync(backupTmp, 0o600); } catch (_) {}
+          try { fs.renameSync(backupTmp, backup); }
+          catch (e) {
+            if (process.platform !== 'win32' || !fs.existsSync(backup)) throw e;
+            fs.unlinkSync(backup);
+            fs.renameSync(backupTmp, backup);
+          }
+        } finally { try { fs.unlinkSync(backupTmp); } catch (_) {} }
+      }
+      try { fs.renameSync(tmp, this.jsonPath); }
+      catch (e) {
+        // Windows 的 rename 不覆盖既有目标。替换失败后旧文件仍在，不返回假成功。
+        if (process.platform !== 'win32' || !fs.existsSync(this.jsonPath)) throw e;
+        fs.unlinkSync(this.jsonPath);
+        fs.renameSync(tmp, this.jsonPath);
+      }
+      try {
+        const dfd = fs.openSync(dir, 'r');
+        try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+      } catch (_) { /* 部分 Windows 文件系统不支持目录 fsync；文件 fsync 已完成 */ }
+    } catch (e) {
+      if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} }
+      cleanup();
+      throw persistenceError('保存', this.jsonPath, e);
+    }
   }
 
   _saveJson() {
-    try {
-      fs.writeFileSync(this.jsonPath, JSON.stringify(this.jsonData, null, 2), 'utf8');
-    } catch (e) {
-      console.error(`[SessionStore] JSON 保存失败: ${e.message}`);
+    // 快照序列化成功后才改内存；写盘失败时调用方恢复旧值，保证“内存成功、磁盘失败”不会伪装成已保存。
+    const text = JSON.stringify(this.jsonData, null, 2);
+    this._atomicWriteJson(JSON.parse(text));
+  }
+
+  _commitJson(sessionId, previous, hadPrevious) {
+    try { this._saveJson(); }
+    catch (e) {
+      if (hadPrevious) this.jsonData[sessionId] = previous;
+      else delete this.jsonData[sessionId];
+      throw e;
     }
+    return true;
   }
 
   save(sessionId, messages) {
@@ -134,21 +225,30 @@ class SessionStore {
           ON CONFLICT(id) DO UPDATE SET data=?, updated_at=?
         `);
         stmt.run(sessionId, data, now, data, now);
-        return;
+        return true;
       } catch (e) {
-        console.error(`[SessionStore] SQLite 保存失败: ${e.message}`);
+        // SQLite 故障不能先改内存再悄悄退回 JSON；显式报错，让上层保留原会话状态。
+        throw persistenceError('保存', this.dbPath, e);
       }
     }
 
-    this.jsonData[sessionId] = Object.assign({}, this.jsonData[sessionId] || {}, { data: messages, updated_at: now });
-    this._saveJson();
+    const hadPrevious = Object.prototype.hasOwnProperty.call(this.jsonData, sessionId);
+    const previous = this.jsonData[sessionId];
+    this.jsonData[sessionId] = Object.assign({}, previous || {}, { data: messages, updated_at: now });
+    return this._commitJson(sessionId, previous, hadPrevious);
   }
 
   delete(sessionId) {
     if (this.useSqlite) {
-      try { this.db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId); return; } catch (e) {}
+      try {
+        const result = this.db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
+        return result.changes > 0;
+      } catch (e) { throw persistenceError('删除', this.dbPath, e); }
     }
-    if (this.jsonData[sessionId]) { delete this.jsonData[sessionId]; this._saveJson(); }
+    if (!Object.prototype.hasOwnProperty.call(this.jsonData, sessionId)) return false;
+    const previous = this.jsonData[sessionId];
+    delete this.jsonData[sessionId];
+    return this._commitJson(sessionId, previous, true);
   }
 
   load(sessionId) {
@@ -244,17 +344,6 @@ class SessionStore {
     return out;
   }
 
-  delete(sessionId) {
-    if (this.useSqlite) {
-      try {
-        this.db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
-        return;
-      } catch {}
-    }
-    delete this.jsonData[sessionId];
-    this._saveJson();
-  }
-
   // ============ 记忆管理增强（D11）============
 
   /** 置顶/取消置顶会话 */
@@ -264,13 +353,13 @@ class SessionStore {
       try {
         const r = this.db.prepare('UPDATE sessions SET pinned = ? WHERE id = ?').run(pinned ? 1 : 0, sessionId);
         if (r.changes > 0) return true;
-      } catch (e) { console.error(`[SessionStore] SQLite pin 失败: ${e.message}`); }
+      } catch (e) { throw persistenceError('保存置顶状态', this.dbPath, e); }
     }
     const entry = this.jsonData[sessionId];
     if (entry) {
+      const previous = Object.assign({}, entry);
       entry.pinned = !!pinned;
-      this._saveJson();
-      return true;
+      return this._commitJson(sessionId, previous, true);
     }
     return false;
   }
@@ -283,13 +372,13 @@ class SessionStore {
       try {
         const r = this.db.prepare('UPDATE sessions SET title = ? WHERE id = ?').run(t, sessionId);
         if (r.changes > 0) return true;
-      } catch (e) { console.error(`[SessionStore] SQLite rename 失败: ${e.message}`); }
+      } catch (e) { throw persistenceError('保存重命名', this.dbPath, e); }
     }
     const entry = this.jsonData[sessionId];
     if (entry) {
+      const previous = Object.assign({}, entry);
       entry.title = t;
-      this._saveJson();
-      return true;
+      return this._commitJson(sessionId, previous, true);
     }
     return false;
   }
@@ -300,10 +389,14 @@ class SessionStore {
       try {
         const r = this.db.prepare('UPDATE sessions SET starred = ? WHERE id = ?').run(starred ? 1 : 0, sessionId);
         if (r.changes > 0) return true;
-      } catch (e) { console.error(`[SessionStore] SQLite star 失败: ${e.message}`); }
+      } catch (e) { throw persistenceError('保存收藏状态', this.dbPath, e); }
     }
     const entry = this.jsonData[sessionId];
-    if (entry) { entry.starred = !!starred; this._saveJson(); return true; }
+    if (entry) {
+      const previous = Object.assign({}, entry);
+      entry.starred = !!starred;
+      return this._commitJson(sessionId, previous, true);
+    }
     return false;
   }
 
@@ -314,10 +407,14 @@ class SessionStore {
       try {
         const r = this.db.prepare('UPDATE sessions SET tags = ? WHERE id = ?').run(t.join(','), sessionId);
         if (r.changes > 0) return true;
-      } catch (e) { console.error(`[SessionStore] SQLite setTags 失败: ${e.message}`); }
+      } catch (e) { throw persistenceError('保存标签', this.dbPath, e); }
     }
     const entry = this.jsonData[sessionId];
-    if (entry) { entry.tags = t; this._saveJson(); return true; }
+    if (entry) {
+      const previous = Object.assign({}, entry);
+      entry.tags = t;
+      return this._commitJson(sessionId, previous, true);
+    }
     return false;
   }
 

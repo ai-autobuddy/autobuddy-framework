@@ -23,10 +23,68 @@ const { spawn } = require('child_process');
 const TAR_BIN = process.platform === 'win32'
   ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
   : '/usr/bin/tar';
+const MANIFEST_MAX_BYTES = 2 * 1024 * 1024;
+const ENGINE_MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024 * 1024; // 单文件硬上限，清单可声明更小尺寸
+
+function quotaError(what, limit) {
+  const e = new Error(what + '超过下载额度 ' + limit + ' 字节，已中止');
+  e.code = 'DOWNLOAD_LIMIT_EXCEEDED';
+  return e;
+}
+
+function validLimit(n) {
+  return Number.isSafeInteger(n) && n > 0;
+}
 
 function ensureDir(p) { try { fs.mkdirSync(p, { recursive: true }); } catch (_) {} }
 function statSize(p) { try { return fs.statSync(p).size; } catch (_) { return -1; } }
 function exists(p) { try { return fs.existsSync(p); } catch (_) { return false; } }
+
+function isInside(root, target) {
+  const rel = path.relative(root, target);
+  return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+}
+
+function safeDownloadName(raw, what) {
+  const name = String(raw == null ? '' : raw).trim();
+  if (!name || name === '.' || name === '..' || name.length > 180
+    || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || name.includes('..')) {
+    const e = new Error((what || '安装文件名') + '不合法：只允许一个不含路径分隔符和连续点的普通文件名。');
+    e.code = 'INSTALL_BAD_FILENAME';
+    throw e;
+  }
+  return name;
+}
+
+// 清单只能把文件放进引擎根目录。新目录通过最近的已存在父目录解析真实位置，
+// 同时挡住 ../、绝对路径、目录链接和 junction；摘要校验不能替代路径校验。
+function assertInstallPath(root, target, what) {
+  const r = path.resolve(root);
+  const t = path.resolve(target);
+  if (!isInside(r, t) || t === r) {
+    const e = new Error((what || '安装目标') + '必须位于引擎根目录内，且不能覆盖根目录本身：' + t);
+    e.code = 'INSTALL_PATH_TRAVERSAL';
+    throw e;
+  }
+  let existing = t;
+  const tail = [];
+  while (!exists(existing)) {
+    const parent = path.dirname(existing);
+    if (parent === existing) break;
+    tail.unshift(path.basename(existing));
+    existing = parent;
+  }
+  let realExisting;
+  try { realExisting = fs.realpathSync(existing); }
+  catch (e) { throw new Error('无法核验安装目录的真实位置：' + existing + '（' + e.message + '）'); }
+  const real = path.join(realExisting, ...tail);
+  if (!isInside(r, real) || real === r) {
+    const e = new Error((what || '安装目标') + '经链接解析后越出引擎根目录，已拒绝：' + real);
+    e.code = 'INSTALL_PATH_TRAVERSAL';
+    throw e;
+  }
+  return t;
+}
 
 // 中止闸：安装动辄几十 GB，用户点「取消」必须能真停下来，
 // 而不是等它把盘写满。所有长耗时环节（下载/分卷/解包）前置调用本函数。
@@ -77,63 +135,91 @@ function assertHttpsPublicUrl(raw, what) {
 
 function download(url, dest, opts) {
   const o = opts || {};
-  const sig = o.signal || null;            // 中止闸
+  const sig = o.signal || null;
+  const limit = validLimit(o.maxBytes) ? o.maxBytes : ENGINE_MAX_DOWNLOAD_BYTES;
   return new Promise((resolve, reject) => {
     const start = exists(dest) ? statSize(dest) : 0;
     let redirects = 0;
+    let settled = false;
+    let req = null;
+    let res = null;
+    let ws = null;
+    let onAbort = null;
 
-    // 已取消 ⇒ 立刻失败，别再去发请求
-    if (sig && sig.aborted) { reject(new Error('aborted: 下载已取消')); return; }
+    const cleanup = () => {
+      if (sig && onAbort) { try { sig.removeEventListener('abort', onAbort); } catch (_) {} }
+    };
+    const succeed = (value) => {
+      if (settled) return;
+      settled = true; cleanup(); resolve(value);
+    };
+    const fail = (err, removePartial) => {
+      if (settled) return;
+      settled = true; cleanup();
+      try { if (res) res.destroy(); } catch (_) {}
+      try { if (req) req.destroy(); } catch (_) {}
+      const done = () => {
+        if (removePartial) { try { fs.unlinkSync(dest); } catch (_) {} }
+        reject(err);
+      };
+      if (ws && !ws.closed) { ws.once('close', done); try { ws.destroy(); } catch (_) { done(); } }
+      else done();
+    };
+    if (start > limit) return fail(quotaError('本地续传文件', limit), true);
+    if (sig && sig.aborted) return fail(new Error('aborted: 下载已取消'), false);
 
     const go = (u) => {
-      // 每一跳都过 https ＋ 非内网闸（重定向同样可能把地址换掉）
-      try { assertHttpsPublicUrl(u, '下载地址'); } catch (e) { return reject(e); }
-      if (sig && sig.aborted) { return reject(new Error('aborted: 下载已取消')); }
-      const mod = u.startsWith('https') ? https : http;
+      if (settled) return;
+      try { assertHttpsPublicUrl(u, '下载地址'); } catch (e) { return fail(e, false); }
+      if (sig && sig.aborted) return fail(new Error('aborted: 下载已取消'), false);
       const headers = { 'User-Agent': 'DaNiuAI-EngineInstaller/1.0' };
       if (start > 0) headers.Range = 'bytes=' + start + '-';
-      const req = mod.get(u, { headers, timeout: 60000 }, (res) => {
-        if ([301, 302, 303, 307, 308].indexOf(res.statusCode) >= 0 && res.headers.location) {
-          if (++redirects > 5) return reject(new Error('too_many_redirects'));
-          res.resume();
-          return go(res.headers.location.startsWith('http') ? res.headers.location : new URL(res.headers.location, u).href);
+      req = https.get(u, { headers, timeout: 60000 }, (response) => {
+        res = response;
+        if (settled) { response.resume(); return; }
+        if ([301, 302, 303, 307, 308].indexOf(response.statusCode) >= 0 && response.headers.location) {
+          if (++redirects > 5) return fail(new Error('too_many_redirects'), false);
+          response.resume();
+          return go(response.headers.location.startsWith('http') ? response.headers.location : new URL(response.headers.location, u).href);
         }
-        if (res.statusCode === 416) { res.resume(); return resolve({ ok: true, skipped: true, bytes: start }); }
-        if (res.statusCode !== 200 && res.statusCode !== 206) {
-          res.resume();
-          return reject(new Error('http_' + res.statusCode));
+        if (response.statusCode === 416) { response.resume(); return succeed({ ok: true, skipped: true, bytes: start }); }
+        if (response.statusCode !== 200 && response.statusCode !== 206) {
+          response.resume();
+          return fail(new Error('http_' + response.statusCode), false);
         }
-        const total = Number(res.headers['content-length'] || 0) + (res.statusCode === 206 ? start : 0);
-        let got = res.statusCode === 206 ? start : 0;
-        if (res.statusCode === 200 && start > 0) got = 0;   // 服务端不支持续传，从头写
-        // 增量指纹只在「确实是接着算」时成立：从 0 起且服务端也返回 200 全量
-        const useHash = o.hash && start === 0 && res.statusCode === 200;
-        const ws = fs.createWriteStream(dest, { flags: got > 0 ? 'a' : 'w', highWaterMark: 1 << 20 });
-        res.on('data', (c) => {
+        const declared = Number(response.headers['content-length'] || 0);
+        const resumed = response.statusCode === 206;
+        const total = declared + (resumed ? start : 0);
+        if ((declared && total > limit) || (!resumed && declared > limit)) {
+          return fail(quotaError('安装包响应', limit), true);
+        }
+        let got = resumed ? start : 0;
+        if (!resumed && start > 0) got = 0;
+        const useHash = o.hash && start === 0 && response.statusCode === 200;
+        ws = fs.createWriteStream(dest, { flags: got > 0 ? 'a' : 'w', highWaterMark: 1 << 20 });
+        response.on('data', (c) => {
+          if (settled) return;
           got += c.length;
+          if (got > limit) {
+            fail(quotaError('安装包实际下载量', limit), true);
+            return;
+          }
           if (useHash) o.hash.update(c);
           if (o.onProgress) o.onProgress(got, total);
         });
-        res.pipe(ws);
-        ws.on('finish', () => {
-          if (onAbort && sig) { try { sig.removeEventListener('abort', onAbort); } catch (_) {} }
-          resolve({ ok: true, bytes: got, total, hashed: !!useHash });
-        });
-        ws.on('error', reject);
-        res.on('error', reject);
+        response.pipe(ws);
+        ws.on('finish', () => succeed({ ok: true, bytes: got, total, hashed: !!useHash }));
+        ws.on('error', (e) => fail(e, false));
+        response.on('error', (e) => fail(e, false));
+        response.on('aborted', () => fail(new Error('download_aborted'), false));
       });
-      req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
-      req.on('error', reject);
-      // 取消：掐断连接并关掉已开的写流，立即 reject（不留半截文件句柄）
+      req.on('timeout', () => fail(new Error('timeout'), false));
+      req.on('error', (e) => fail(e, false));
       if (sig) {
-        onAbort = () => {
-          try { req.destroy(new Error('aborted')); } catch (_) {}
-          reject(new Error('aborted: 下载已取消'));
-        };
+        onAbort = () => fail(new Error('aborted: 下载已取消'), false);
         sig.addEventListener('abort', onAbort, { once: true });
       }
     };
-    let onAbort = null;
     go(url);
   });
 }
@@ -172,6 +258,7 @@ async function downloadParts(parts, opts) {
     const h = (startSize === 0 && part.sha256) ? crypto.createHash('sha256') : null;
     const r = await download(part.url, part.path, {
       hash: h,
+      maxBytes: Number(part.size) || ENGINE_MAX_DOWNLOAD_BYTES,
       signal: o.signal || null,
       onProgress: (n) => { got[i] = n; emit('downloading', part.name); },
     });
@@ -209,6 +296,8 @@ async function downloadParts(parts, opts) {
       try { return await once(part, i); }
       catch (e) {
         lastErr = e;
+        // 安全拒绝不能重试八次；只有断线、超时等服务端问题才值得续传。
+        if (['DOWNLOAD_LIMIT_EXCEEDED', 'INSTALL_INSECURE_URL', 'INSTALL_PRIVATE_HOST'].includes(e.code) || /^size_mismatch|^sha256_mismatch/.test(e.message)) throw e;
         if (t === MAX_TRY) break;
         // 断线/被 RST/超时：退避后重来。download 会按本地已有字节自动续传，不会白重下。
         emit('downloading', part.name + ' 重试 ' + t + '/' + (MAX_TRY - 1) + '（' + String(e.message).slice(0, 40) + '）', true);
@@ -352,13 +441,27 @@ async function installFile(pkg, opts) {
   const engineRoot = o.engineRoot || o.root;   // 2026-11-02 公共件：两种叫法都认
   const onProgress = o.onProgress || function () {};
   const sig = o.signal || null;                // 中止闸
-  const work = path.join(engineRoot, '_install_tmp');
+  if (!engineRoot || !path.isAbsolute(String(engineRoot))) throw new Error('安装前必须给出绝对的引擎根目录');
+  ensureDir(engineRoot);
+  const root = path.resolve(String(engineRoot));
+  const work = assertInstallPath(root, path.join(root, '_install_tmp'), '安装临时目录');
   ensureDir(work);
+  assertInstallPath(root, work, '安装临时目录');
 
-  // 单文件 or 分卷
+  // 清单里的名称只作为单个文件名，绝不当路径拼接。分卷另加序号避免互相覆盖。
   const parts = Array.isArray(pkg.parts) && pkg.parts.length
-    ? pkg.parts.map((x, i) => ({ index: i + 1, name: x.name, url: x.url, size: x.size, sha256: x.sha256, path: path.join(work, 'p' + (i + 1) + '_' + x.name) }))
-    : [{ index: 1, name: pkg.file || (pkg.id + '.zip'), url: pkg.url, size: pkg.size, sha256: pkg.sha256, path: path.join(work, pkg.file || (pkg.id + '.zip')) }];
+    ? pkg.parts.map((x, i) => {
+      const name = 'p' + (i + 1) + '_' + safeDownloadName(x.name || ((pkg.id || 'part') + '.part'), '分卷文件名');
+      return { index: i + 1, name: name, url: x.url, size: x.size, sha256: x.sha256, path: assertInstallPath(root, path.join(work, name), '分卷下载目标') };
+    })
+    : (() => {
+      const name = safeDownloadName(pkg.file || ((pkg.id || 'engine') + '.zip'), '安装包文件名');
+      return [{ index: 1, name: name, url: pkg.url, size: pkg.size, sha256: pkg.sha256, path: assertInstallPath(root, path.join(work, name), '安装包下载目标') }];
+    })();
+  const rawDest = String(pkg.to || path.join('{root}', String(pkg.id || 'engine')))
+    .replace('{pkg}', path.join(root, String(pkg.id || 'engine'))).replace('{root}', root);
+  const dest = assertInstallPath(root, rawDest, '解压目标');
+  assertInstallPath(root, dest, '解压目标');
 
   // ① 出行前先卡摘要：没有 sha256 的包一律不下
   //   （原来是「有就校验、没有就跳过」= 不校验；安装包会被直接执行，不能有这个口子）
@@ -378,6 +481,12 @@ async function installFile(pkg, opts) {
   }
 
   const totalBytes = parts.reduce((s, p) => s + (Number(p.size) || 0), 0);
+  for (const p of parts) {
+    const declared = Number(p.size);
+    if (p.size != null && (!validLimit(declared) || declared > ENGINE_MAX_DOWNLOAD_BYTES)) {
+      throw quotaError('清单声明的安装包大小 ' + p.name, ENGINE_MAX_DOWNLOAD_BYTES);
+    }
+  }
 
   onProgress({ phase: 'downloading', id: pkg.id, percent: 0, transferred: 0, total: totalBytes, detail: '准备下载 ' + parts.length + ' 个文件' });
 
@@ -396,7 +505,7 @@ async function installFile(pkg, opts) {
   throwIfAborted(sig, '合并分卷');
   let archive = parts[0].path;
   if (parts.length > 1) {
-    archive = path.join(work, pkg.file || (pkg.id + '.zip'));
+    archive = assertInstallPath(root, path.join(work, safeDownloadName(pkg.file || ((pkg.id || 'engine') + '.zip'), '合并文件名')), '合并目标');
     onProgress({ phase: 'merging', id: pkg.id, percent: 99, transferred: totalBytes, total: totalBytes, detail: '合并 ' + parts.length + ' 个分卷' });
     const written = await mergeParts(parts, archive, (w) => {
       onProgress({ phase: 'merging', id: pkg.id, percent: 99, transferred: totalBytes, total: totalBytes, detail: '已合并 ' + (w / 1048576).toFixed(0) + ' MB' });
@@ -409,9 +518,9 @@ async function installFile(pkg, opts) {
     }
   }
 
-  // ③ 解压
-  const dest = String(pkg.to || '').replace('{pkg}', path.join(engineRoot, pkg.id)).replace('{root}', engineRoot);
+  // ③ 解压（目标已在下载前校验，这里再确认没有目录被替换）
   ensureDir(dest);
+  assertInstallPath(root, dest, '解压目标');
   onProgress({ phase: 'extracting', id: pkg.id, percent: 99.4, transferred: totalBytes, total: totalBytes, detail: '解压到 ' + dest });
   const strip = Number((pkg.archive && pkg.archive.strip_components) || 0);
   // 解包前先验条目（zip-slip 闸）：有问题整包拒，绝不开始解
@@ -551,42 +660,58 @@ function pickExisting(candidates) {
   return list[0] || '';
 }
 
-/** 拉 manifest（dnai-pkg/1.0）。base 末尾斜杠自动补，支持重定向与超时。 */
+/** 拉 manifest（dnai-pkg/1.0）。每一跳强制 HTTPS，流式限制清单大小。 */
 function fetchManifest(base, name, opts) {
   const o = opts || {};
   const b = String(base || '').replace(/\/+$/, '/');
   const url = b + encodeURIComponent(String(name || '')) + (o.suffix || '.json');
+  const limit = validLimit(o.maxBytes) ? Math.min(o.maxBytes, MANIFEST_MAX_BYTES) : MANIFEST_MAX_BYTES;
   return new Promise((resolve, reject) => {
-    const mod = url.indexOf('https:') === 0 ? https : http;
     let redirects = 0;
+    let settled = false;
+    let req = null;
+    const fail = (e) => {
+      if (settled) return;
+      settled = true;
+      try { if (req) req.destroy(); } catch (_) {}
+      reject(e);
+    };
+    const succeed = (mf) => { if (!settled) { settled = true; resolve(mf); } };
     const go = (u) => {
-      const req = mod.get(u, {
+      if (settled) return;
+      try { assertHttpsPublicUrl(u, '清单地址'); } catch (e) { return fail(e); }
+      req = https.get(u, {
         timeout: o.timeoutMs || 20000,
         headers: { 'User-Agent': o.ua || 'DaNiuAI-EngineInstaller/1.0' },
       }, (res) => {
         if ([301, 302, 303, 307, 308].indexOf(res.statusCode) >= 0 && res.headers.location) {
-          if (++redirects > 5) { res.resume(); return reject(new Error('manifest_too_many_redirects')); }
+          if (++redirects > 5) { res.resume(); return fail(new Error('manifest_too_many_redirects')); }
           res.resume();
-          const nx = res.headers.location.startsWith('http')
-            ? res.headers.location
-            : new URL(res.headers.location, u).href;
-          return go(nx);
+          return go(new URL(res.headers.location, u).href);
         }
-        if (res.statusCode !== 200) { res.resume(); return reject(new Error('manifest_http_' + res.statusCode)); }
-        let body = '';
-        res.on('data', (d) => { body += d; });
+        if (res.statusCode !== 200) { res.resume(); return fail(new Error('manifest_http_' + res.statusCode)); }
+        const declared = Number(res.headers['content-length'] || 0);
+        if (declared > limit) { res.destroy(); return fail(quotaError('清单声明大小', limit)); }
+        const chunks = [];
+        let bytes = 0;
+        res.on('data', (d) => {
+          if (settled) return;
+          bytes += d.length;
+          if (bytes > limit) { res.destroy(); fail(quotaError('清单实际大小', limit)); return; }
+          chunks.push(d);
+        });
+        res.on('error', fail);
         res.on('end', () => {
+          if (settled) return;
           let mf;
-          try { mf = JSON.parse(body); } catch (_) { return reject(new Error('manifest_bad_json')); }
+          try { mf = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (_) { return fail(new Error('manifest_bad_json')); }
           const sc = String((mf && mf.schema) || '');
-          if (sc && sc.indexOf('dnai-pkg/') !== 0) {
-            return reject(new Error('manifest_schema_unsupported: ' + sc));
-          }
-          resolve(mf);
+          if (sc && sc.indexOf('dnai-pkg/') !== 0) return fail(new Error('manifest_schema_unsupported: ' + sc));
+          succeed(mf);
         });
       });
-      req.on('error', reject);
-      req.on('timeout', () => { req.destroy(); reject(new Error('manifest_timeout')); });
+      req.on('error', fail);
+      req.on('timeout', () => fail(new Error('manifest_timeout')));
     };
     go(url);
   });

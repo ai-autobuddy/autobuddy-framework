@@ -110,12 +110,18 @@ function isCredentialFile(abs) {
 // ---------- 路径守卫 ----------
 function blockDirs() {
   const out = [];
-  const add = (v) => { if (v && String(v).trim()) out.push(path.resolve(String(v)).replace(/[\\/]+$/, '')); };
+  const add = (v) => {
+    if (!v || !String(v).trim()) return;
+    let p = path.resolve(String(v)).replace(/[\\/]+$/, '');
+    // Windows 短路径、映射目录和链接必须展开到最终真实位置再比较。
+    try { p = fs.realpathSync.native(p).replace(/[\\/]+$/, ''); } catch (_) {}
+    out.push(p);
+  };
   if (process.platform === 'win32') {
     add(process.env.SystemRoot || process.env.windir || 'C:\\Windows');
-    add(process.env.ProgramFiles);
-    add(process.env['ProgramFiles(x86)']);
-    add(process.env.ProgramW6432);
+    add(process.env.ProgramFiles || 'C:\\Program Files');
+    add(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)');
+    add(process.env.ProgramW6432 || 'C:\\Program Files');
     add(process.env.ProgramData || 'C:\\ProgramData');
     add('C:\\$Recycle.Bin');
     add('C:\\System Volume Information');
@@ -130,7 +136,7 @@ function blockDirs() {
 }
 
 // kind: 'write' | 'read'
-function pathGuard(rawPath, kind) {
+function pathGuard(rawPath, kind, realTarget) {
   const s = String(rawPath == null ? '' : rawPath).trim();
   if (!s) return { ok: false, code: 'EMPTY', msg: '路径为空' };
   if (s.indexOf('\0') >= 0) return { ok: false, code: 'BAD_PATH', msg: '路径含非法字符' };
@@ -162,6 +168,40 @@ function pathGuard(rawPath, kind) {
   return { ok: true, target: abs };
 }
 
+// 字符串路径合法不代表真实目标合法：Windows junction、目录链接、文件符号链接
+// 都可能把已放行的别名带到另一个目录。已存在目标直接 realpath；新文件则解析
+// 最近的已存在父目录，再拼回尚未创建的尾段。权限或系统解析失败一律拒绝。
+async function realPathGuard(rawPath, kind) {
+  const first = pathGuard(rawPath, kind);
+  if (!first.ok) return first;
+  const abs = first.target;
+  let resolved = '';
+  try { resolved = fs.realpathSync.native(abs); }
+  catch (e) {
+    if (e.code !== 'ENOENT') return { ok: false, code: 'REALPATH_FAILED', msg: '无法核验路径的真实目标，已拒绝操作：' + abs };
+    let parent = path.dirname(abs);
+    const tail = [path.basename(abs)];
+    while (true) {
+      try {
+        const root = fs.realpathSync.native(parent);
+        resolved = path.join(root, ...tail.reverse());
+        break;
+      } catch (pe) {
+        if (pe.code !== 'ENOENT') return { ok: false, code: 'REALPATH_FAILED', msg: '无法核验父目录的真实位置，已拒绝操作：' + parent };
+        const up = path.dirname(parent);
+        if (up === parent) return { ok: false, code: 'REALPATH_FAILED', msg: '找不到可核验的已存在父目录：' + abs };
+        tail.push(path.basename(parent));
+        parent = up;
+      }
+    }
+  }
+  const second = pathGuard(resolved, kind, true);
+  if (!second.ok) {
+    return { ok: false, code: second.code, msg: '路径的真实目标未通过安全检查：' + second.msg };
+  }
+  return { ok: true, target: path.resolve(resolved), requested: abs };
+}
+
 function humanSize(n) {
   const b = Number(n) || 0;
   if (b < 1024) return b + ' B';
@@ -176,8 +216,43 @@ function stamp() {
   return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
 }
 
+function sameRealPath(a, b) {
+  const aa = path.resolve(a);
+  const bb = path.resolve(b);
+  return process.platform === 'win32' ? aa.toLowerCase() === bb.toLowerCase() : aa === bb;
+}
+
+// 在真正打开文件前再核验一次，避免检查后链接被替换。已存在文件必须使用
+// 不带 follow 的句柄读取或追加；覆盖写随后用 rename 替换目录项，绝不跟随文件链接。
+async function openVerifiedFile(abs, kind, flags) {
+  const g = await realPathGuard(abs, kind);
+  if (!g.ok) throw new Error(g.msg);
+  const h = await fsp.open(g.target, flags);
+  const again = await realPathGuard(abs, kind);
+  if (!again.ok || !sameRealPath(again.target, g.target)) {
+    await h.close();
+    throw new Error('文件位置在操作前发生变化，已中止，请重试：' + abs);
+  }
+  return { handle: h, path: g.target };
+}
+
+async function readVerifiedFile(abs, kind) {
+  const opened = await openVerifiedFile(abs, kind, 'r');
+  try { return { buf: await opened.handle.readFile(), path: opened.path }; }
+  finally { await opened.handle.close(); }
+}
+
+async function appendVerifiedFile(abs, buf) {
+  const opened = await openVerifiedFile(abs, 'write', 'a');
+  try { await opened.handle.writeFile(buf); }
+  finally { await opened.handle.close(); }
+}
+
 // 原子写：先写 .tmp 再 rename。返回备份文件名（无则空串）
 async function atomicWrite(abs, buf) {
+  const checked = await realPathGuard(abs, 'write');
+  if (!checked.ok) throw new Error(checked.msg);
+  abs = checked.target;
   // 写前把「原状」记进本次任务沙箱。任何失败都不影响写入；
   //   不在任务作用域内（BFF 自身状态写盘）时 track 自动返回 false。
   try { await sandbox.track(abs); } catch (_) {}
@@ -191,7 +266,10 @@ async function atomicWrite(abs, buf) {
     try { await fsp.copyFile(abs, bak); } catch (e) { throw new Error('写前备份失败，已中止写入（原文件未动）：' + e.message); }
   }
   try {
-    await fsp.writeFile(tmp, buf);
+    const recheck = await realPathGuard(abs, 'write');
+    if (!recheck.ok || !sameRealPath(recheck.target, abs)) throw new Error('写入目标在落盘前发生变化，已中止：' + abs);
+    const h = await fsp.open(tmp, 'wx');
+    try { await h.writeFile(buf); } finally { await h.close(); }
     await fsp.rename(tmp, abs);
   } catch (e) {
     try { await fsp.unlink(tmp); } catch (_) {}
@@ -317,14 +395,14 @@ function composeDiff(entries) {
 
 // ---------- 读文件 ----------
 async function fsRead(args) {
-  const g = pathGuard(args.path || args.file_path || args.file, 'read');
+  const g = await realPathGuard(args.path || args.file_path || args.file, 'read');
   if (!g.ok) throw new Error(g.msg);
   const p = g.target;
   let st;
   try { st = await fsp.stat(p); } catch (e) { throw new Error('读不到这个文件：' + p + '（' + (e.code || e.message) + '）'); }
   if (st.isDirectory()) throw new Error('这是一个目录，不是文件：' + p + '。要看里面有什么，用 fs_list。');
   if (st.size > MAX_READ_BYTES) throw new Error('文件 ' + humanSize(st.size) + '，超过单次读取上限 ' + humanSize(MAX_READ_BYTES) + '。请用 offset/limit 分段读。');
-  const raw = await fsp.readFile(p);
+  const raw = (await readVerifiedFile(p, 'read')).buf;
   // 粗判二进制：前 8KB 出现 NUL 即视为二进制
   const probe = raw.subarray(0, 8192);
   if (probe.indexOf(0) >= 0) throw new Error('这是二进制文件，不是文本，读出来没有意义：' + p);
@@ -356,7 +434,7 @@ async function fsWrite(args) {
   if (!(args.path || args.file_path || args.file)) {
     throw new Error('缺少 path（要写的文件完整路径）；一次要写多个文件请传 files 数组。');
   }
-  const g = pathGuard(args.path || args.file_path || args.file, 'write');
+  const g = await realPathGuard(args.path || args.file_path || args.file, 'write');
   if (!g.ok) throw new Error(g.msg);
   const p = g.target;
   const content = args.content != null ? String(args.content) : (args.text != null ? String(args.text) : '');
@@ -373,7 +451,7 @@ async function fsWrite(args) {
   if (append) {
     if (tst && tst.size + buf.length > MAX_WRITE_BYTES) throw new Error('追加后超过单次上限 ' + humanSize(MAX_WRITE_BYTES));
     try { await sandbox.track(p); } catch (_) {}
-    await fsp.appendFile(p, buf);
+    await appendVerifiedFile(p, buf);
     const lines = content.split(/\r?\n/).length;
     return { summary: '已追加 ' + lines + ' 行 +' + lines + ' → ' + p, content: '已追加写入：' + p + '\n本次 +' + lines + ' 行', raw: { path: p, append: true, bytes: buf.length } };
   }
@@ -400,7 +478,7 @@ async function fsWriteBatch(list) {
     const it = list[i] || {};
     const rawPath = it.path || it.file_path || it.file;
     const no = '第 ' + (i + 1) + ' 个' + (rawPath ? '（' + String(rawPath) + '）' : '');
-    const g = pathGuard(rawPath, 'write');
+    const g = await realPathGuard(rawPath, 'write');
     if (!g.ok) { problems.push(no + '：' + g.msg); continue; }
     const p = g.target;
     if (seen.has(p)) { problems.push(no + '：和前面某个文件是同一个路径，重复了（同一文件的多处改动请用 fs_edit 的 edits）'); continue; }
@@ -429,7 +507,7 @@ async function fsWriteBatch(list) {
       if (tst.size > MAX_READ_BYTES) binary = true;
       else {
         try {
-          const r = await fsp.readFile(p);
+          const r = (await readVerifiedFile(p, 'read')).buf;
           if (r.subarray(0, 4096).indexOf(0) >= 0) binary = true;
           else oldText = r.toString('utf8');
         } catch (_) { binary = true; }
@@ -449,7 +527,7 @@ async function fsWriteBatch(list) {
     try {
       if (it.append) {
         try { await sandbox.track(it.path); } catch (_) {}
-        await fsp.appendFile(it.path, it.buf);
+        await appendVerifiedFile(it.path, it.buf);
         const d = it.binary ? { text: '', added: 0, removed: 0 } : unifiedDiff(it.oldText, it.oldText + it.content);
         done.push({ path: it.path, added: d.added, removed: d.removed, diff: d.text, backup: '',
           existed: it.existed, mode: 'append', binary: it.binary });
@@ -515,14 +593,14 @@ async function fsEdit(args) {
   if (!(args.path || args.file_path || args.file)) {
     throw new Error('缺少 path（要改的文件完整路径）；一次要改多处或跨多个文件请传 edits 数组。');
   }
-  const g = pathGuard(args.path || args.file_path || args.file, 'write');
+  const g = await realPathGuard(args.path || args.file_path || args.file, 'write');
   if (!g.ok) throw new Error(g.msg);
   const p = g.target;
   const oldText = String(args.old_text != null ? args.old_text : (args.oldText != null ? args.oldText : (args.old_string != null ? args.old_string : '')));
   const newText = String(args.new_text != null ? args.new_text : (args.newText != null ? args.newText : (args.new_string != null ? args.new_string : '')));
   if (!oldText) throw new Error('缺少 old_text（要替换掉的原文本）');
   let raw;
-  try { raw = await fsp.readFile(p, 'utf8'); } catch (e) { throw new Error('读不到这个文件：' + p + '（' + (e.code || e.message) + '）'); }
+  try { raw = (await readVerifiedFile(p, 'read')).buf.toString('utf8'); } catch (e) { throw new Error('读不到这个文件：' + p + '（' + (e.code || e.message) + '）'); }
   // 统一行尾后再匹配，避免「看着一样却匹配不上」
   const normRaw = raw.replace(/\r\n/g, '\n');
   const normOld = oldText.replace(/\r\n/g, '\n');
@@ -572,7 +650,7 @@ async function fsEditBatch(list) {
     const it = list[i] || {};
     const rawPath = it.path || it.file_path || it.file;
     const no = '第 ' + (i + 1) + ' 处' + (rawPath ? '（' + String(rawPath) + '）' : '');
-    const g = pathGuard(rawPath, 'write');
+    const g = await realPathGuard(rawPath, 'write');
     if (!g.ok) { problems.push(no + '：' + g.msg); continue; }
     const p = g.target;
     const oldText = String(it.old_text != null ? it.old_text : (it.oldText != null ? it.oldText : (it.old_string != null ? it.old_string : '')));
@@ -589,7 +667,7 @@ async function fsEditBatch(list) {
   let noop = 0;
   for (const p of order) {
     let raw;
-    try { raw = await fsp.readFile(p, 'utf8'); }
+    try { raw = (await readVerifiedFile(p, 'read')).buf.toString('utf8'); }
     catch (e) { problems.push('文件读不到：' + p + '（' + (e.code || e.message) + '）'); continue; }
     const items = groups.get(p);
     const crlf = /\r\n/.test(raw);
@@ -676,7 +754,7 @@ async function fsEditBatch(list) {
 
 // ---------- 列目录 ----------
 async function fsList(args) {
-  const g = pathGuard(args.path || args.dir || args.directory, 'read');
+  const g = await realPathGuard(args.path || args.dir || args.directory, 'read');
   if (!g.ok) throw new Error(g.msg);
   const root = g.target;
   let st;
@@ -737,7 +815,7 @@ function globToRe(pat) {
 }
 
 async function fsSearch(args) {
-  const g = pathGuard(args.path || args.dir || args.directory, 'read');
+  const g = await realPathGuard(args.path || args.dir || args.directory, 'read');
   if (!g.ok) throw new Error(g.msg);
   const root = g.target;
   const pattern = String(args.pattern || args.query || args.keyword || '').trim();
@@ -766,6 +844,8 @@ async function fsSearch(args) {
         await walk(full, level + 1);
         continue;
       }
+      // dirent 不跟随链接，不能把它当作普通文件直接读；目录链接也不递归。
+      if (d.isSymbolicLink()) continue;
       scanned++;
       // 按文件名
       if (byName && reName.test(d.name)) {
@@ -780,7 +860,7 @@ async function fsSearch(args) {
         try { st = await fsp.stat(full); } catch (_) { continue; }
         if (st.size > 2 * 1024 * 1024 || st.size === 0) continue;
         let raw;
-        try { raw = await fsp.readFile(full); } catch (_) { continue; }
+        try { raw = (await readVerifiedFile(full, 'read')).buf; } catch (_) { continue; }
         if (raw.subarray(0, 4096).indexOf(0) >= 0) continue;   // 跳过二进制
         const text = raw.toString('utf8');
         const lines = text.split(/\r?\n/);
@@ -1113,4 +1193,4 @@ function makeLocalHandlers() {
 }
 
 // __test 仅供 local-tools.selftest.js 使用，不参与线上逻辑
-module.exports = { LOCAL_TOOLS, makeLocalHandlers, LOCAL_ENABLED, __test: { unifiedDiff, diffOps, composeDiff } };
+module.exports = { LOCAL_TOOLS, makeLocalHandlers, LOCAL_ENABLED, __test: { unifiedDiff, diffOps, composeDiff, realPathGuard, blockDirs } };

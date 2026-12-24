@@ -47,6 +47,30 @@ const _regCache = { at: 0, list: null };
 
 function _isFile(p) { try { return !!p && fs.statSync(p).isFile(); } catch (_) { return false; } }
 
+function shotTarget(raw) {
+  const dir = path.resolve(process.env.AB_BROWSER_SHOTS || path.join(os.homedir(), 'AutoBuddy截图'));
+  const name = String(raw == null ? '' : raw).trim();
+  if (name && (path.isAbsolute(name) || name !== path.basename(name)
+    || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.png$/i.test(name) || name.includes('..'))) {
+    throw new Error('截图路径只能是截图目录里的 .png 文件名，不能包含目录、绝对路径或连续点');
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const target = path.join(dir, name || ('AB-' + stamp + '.png'));
+  fs.mkdirSync(dir, { recursive: true });
+  const root = fs.realpathSync(dir);
+  const rel = path.relative(root, target);
+  if (!rel || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    throw new Error('截图目标越出默认目录，已拒绝');
+  }
+  const parent = fs.realpathSync(path.dirname(target));
+  if (parent.toLowerCase() !== root.toLowerCase()) throw new Error('截图真实父目录越出默认目录，已拒绝');
+  try {
+    const actual = fs.realpathSync(target);
+    if (process.platform === 'win32' ? actual.toLowerCase() !== target.toLowerCase() : actual !== target) throw new Error('截图真实目标越出默认目录，已拒绝');
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return target;
+}
+
 // 明确不支持 CDP 的（Firefox / IE 系）—— 查到也不返回，免得给用户「找到了却用不了」
 const _EXE_DENY = [
   'firefox.exe', 'iexplore.exe', 'netscape.exe', 'palemoon.exe',
@@ -637,17 +661,13 @@ class BrowserSession {
       fromSurface: true,
     }, 30000);
     if (!r || !r.data) throw new Error('截图失败：浏览器没有返回图像数据');
-    const dir = path.join(os.homedir(), 'AutoBuddy截图');
-    let target = filePath ? String(filePath) : '';
-    if (!target) {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      try { fs.mkdirSync(dir, { recursive: true }); } catch (_) {}
-      target = path.join(dir, 'AB-' + stamp + '.png');
-    } else {
-      try { fs.mkdirSync(path.dirname(path.resolve(target)), { recursive: true }); } catch (_) {}
-    }
+    const target = shotTarget(filePath);
     const buf = Buffer.from(r.data, 'base64');
-    fs.writeFileSync(target, buf);
+    fs.writeFileSync(target, buf, { flag: 'wx' });
+    if (fs.lstatSync(target).isSymbolicLink()) {
+      try { fs.unlinkSync(target); } catch (_) {}
+      throw new Error('截图目标不能是符号链接');
+    }
     this.lastHit = Date.now();
     return { path: target, bytes: buf.length };
   }

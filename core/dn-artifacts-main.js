@@ -67,6 +67,63 @@ function _ensureDir(p) {
   try { fs.mkdirSync(p, { recursive: true }); } catch (e) { /* 已存在忽略 */ }
 }
 
+function _inside(root, target) {
+  var rel = path.relative(root, target);
+  return rel === '' || (rel !== '..' && rel.indexOf('..' + path.sep) !== 0 && !path.isAbsolute(rel));
+}
+
+function _samePath(a, b) {
+  return process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+}
+
+function _artifactDir(root, dir) {
+  var realRoot = fs.realpathSync(root);
+  var parent = path.dirname(dir);
+  var tail = [path.basename(dir)];
+  while (!fs.existsSync(parent)) {
+    var up = path.dirname(parent);
+    if (_samePath(up, parent)) throw new Error('产物目录没有可核验的父目录');
+    tail.unshift(path.basename(parent));
+    parent = up;
+  }
+  var realParent = fs.realpathSync(parent);
+  if (!_inside(realRoot, realParent)) throw new Error('产物真实父目录越出产物根目录，已拒绝');
+  var candidate = path.join(realParent, tail.join(path.sep));
+  if (!_inside(realRoot, candidate)) throw new Error('产物目标目录越出产物根目录，已拒绝');
+  _ensureDir(candidate);
+  var realDir = fs.realpathSync(candidate);
+  if (!_inside(realRoot, realDir) || _samePath(realRoot, realDir)) throw new Error('产物真实目录越出产物根目录，已拒绝');
+  return realDir;
+}
+
+// srcPath 是本地读取原语，不是任意文件导出接口。默认只许导入当前产物目录
+// 内的文件；宿主需用 importRoots 明确授权其他目录。真实目标和链接都要检查。
+function _readImport(src, roots) {
+  var requested = String(src == null ? '' : src).trim();
+  if (!requested || !path.isAbsolute(requested)) throw new Error('srcPath 必须是已授权目录内的绝对文件路径');
+  var real = fs.realpathSync(requested);
+  if (!fs.statSync(real).isFile()) throw new Error('srcPath 不是普通文件');
+  if (/^(?:\.env(?:\.[\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|credentials(?:\.json)?|secrets?\.json|service[-_]account\.json|\.netrc|_netrc|\.pgpass|\.my\.cnf|shadow|\.htpasswd)$/i.test(path.basename(real))
+    || /\.(?:pem|key|p12|pfx|jks|keystore|ppk|asc|gpg)$/i.test(path.basename(real))) {
+    throw new Error('凭据或密钥类文件不允许导入为产物');
+  }
+  var allowed = false;
+  for (var i = 0; i < roots.length; i++) {
+    if (!_inside(roots[i], real)) continue;
+    var rel = path.relative(roots[i], real);
+    if (!rel || rel === '_index' || rel.indexOf('_index' + path.sep) === 0) continue;
+    allowed = true;
+    break;
+  }
+  if (!allowed) throw new Error('srcPath 不在已授权的产物导入目录内，已拒绝');
+  var fd = fs.openSync(real, 'r');
+  try {
+    var reopened = fs.realpathSync(requested);
+    if (reopened !== real) throw new Error('导入文件在读取前发生变化，请重试');
+    return fs.readFileSync(fd);
+  } finally { fs.closeSync(fd); }
+}
+
 function _escapeRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -136,24 +193,41 @@ function createArtifacts(opts) {
     try {
       if (payload.dataB64 != null) buf = Buffer.from(String(payload.dataB64), 'base64');
       else if (payload.text != null) buf = Buffer.from(String(payload.text), 'utf8');
-      else if (payload.srcPath) buf = fs.readFileSync(String(payload.srcPath));
+      else if (payload.srcPath) {
+        var roots = Array.isArray(opts.importRoots) ? opts.importRoots.slice() : [];
+        _ensureDir(getRoot());
+        roots.push(getRoot());
+        roots = roots.map(function (p) { return fs.realpathSync(path.resolve(String(p))); });
+        buf = _readImport(payload.srcPath, roots);
+      }
       else return { ok: false, error: 'no-data' };
     } catch (e) {
       return { ok: false, error: String((e && e.message) || e) };
     }
 
-    _ensureDir(dir);
+    var dir;
+    try {
+      _ensureDir(getRoot());
+      dir = _artifactDir(getRoot(), dateDir(subsys, date));
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    }
 
     var name = payload.name
       ? _safeName(payload.name)
       : (tool + '_' + _hhmmss() + '_' + _nextSeq(dir, tool) + '.' + ext);
     var abs = path.join(dir, name);
 
-    // 原子写产物
-    var tmp = abs + '.tmp-' + process.pid + '-' + Date.now();
+    // 原子写产物：不静默覆盖同名文件或链接，也不写到产物根目录之外。
+    var tmp = path.join(dir, '.' + process.pid + '-' + Date.now() + '.tmp');
     try {
-      fs.writeFileSync(tmp, buf);
-      fs.renameSync(tmp, abs);
+      if (fs.existsSync(abs)) throw new Error('同名产物已存在，拒绝覆盖：' + name);
+      if (!_samePath(fs.realpathSync(dir), dir)) throw new Error('产物目录在落盘前发生变化，已拒绝');
+      var fd = fs.openSync(tmp, 'wx');
+      try { fs.writeFileSync(fd, buf); } finally { fs.closeSync(fd); }
+      fs.linkSync(tmp, abs);
+      fs.unlinkSync(tmp);
+      if (!_inside(fs.realpathSync(getRoot()), fs.realpathSync(abs))) throw new Error('产物真实目标越界，已拒绝');
     } catch (e) {
       try { fs.unlinkSync(tmp); } catch (_) {}
       return { ok: false, error: String((e && e.message) || e) };
@@ -265,6 +339,14 @@ function createArtifacts(opts) {
     q = q || {};
     var abs = path.join(dateDir(q.subsys, _safeId(q.date)), _safeName(q.name));
     try {
+      abs = fs.realpathSync(abs);
+      if (!_inside(fs.realpathSync(getRoot()), abs) || path.basename(abs) === '_manifest.json'
+        || abs.slice(-10) === '.meta.json' || path.basename(abs).indexOf('.tmp-') >= 0) {
+        throw new Error('该路径不是可读取的已登记产物');
+      }
+      var man = _readJson(path.join(path.dirname(abs), '_manifest.json'), null);
+      var registered = !!(man && Array.isArray(man.artifacts) && man.artifacts.some(function (a) { return a && a.name === path.basename(abs); }));
+      if (!registered) throw new Error('该文件未登记为产物，拒绝读取');
       var buf = fs.readFileSync(abs);
       return { ok: true, abs: abs, name: _safeName(q.name), size: buf.length, md5: _md5(buf), dataB64: buf.toString('base64') };
     } catch (e) {
