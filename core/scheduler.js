@@ -25,6 +25,41 @@ const TICK_MS = 30 * 1000; // 30s 一次 tick，判定每日定点任务
 let _ticker = null;
 let _storePath = null;     // 任务落盘路径（P4-⑤ 持久化）
 
+// ---------- B2 动作白名单（C.800）----------
+// allowedActions：宿主注入的「可调用动作」注册表 { 名称: (ctx, args) => any }。
+//   结构化 step 用 run = { call, args } 触发，不再编译任意 JS。
+// allowRawJs：兼容开关。默认 true —— 保持既有「自由 JS 任务」行为，不打断已接入宿主；
+//   宿主迁移到动作白名单后显式设 false，则任意 JS 一律拒绝（注册期即拒，落盘回灌同样拒），
+//   从此 sched-jobs.json 被篡改也无法在主进程执行任意代码，只能命中已登记动作。
+let _allowedActions = null;
+let _allowRawJs = true;
+let _rawJsWarned = false;
+
+// run 为「结构化动作」判据：可 JSON.parse 成含字符串 call 的普通对象。
+function _parseAction(runStr) {
+  if (typeof runStr !== 'string') return null;
+  const s = runStr.trim();
+  if (!s || s[0] !== '{') return null;
+  let obj; try { obj = JSON.parse(s); } catch (_) { return null; }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  if (typeof obj.call !== 'string' || !obj.call) return null;
+  return { call: obj.call, args: obj.args };
+}
+
+// 该 runStr 是否被当前安全档允许执行。返回 '' 通过，否则拒绝原因。
+function _compileStepGuard(runStr) {
+  const act = _parseAction(runStr);
+  if (act) {
+    if (!_allowedActions || typeof _allowedActions[act.call] !== 'function') {
+      return `动作未注册: ${act.call}`;
+    }
+    return '';
+  }
+  // 非结构化动作 ⇒ 视为自由 JS
+  if (!_allowRawJs) return 'allowRawJs=false，仅允许已注册的结构化动作';
+  return '';
+}
+
 // ---------- P4-⑤ 落盘持久化 ----------
 // 只持久化「可重启恢复」的字段；timer/subscribed 等运行期句柄不落盘。
 // once 任务跑完（enabled=false）不再恢复；interval/daily/event 重启后按触发器重新武装。
@@ -80,6 +115,9 @@ function _loadJobs() {
 function initScheduler(opts = {}) {
   if (opts.orchestrator) _orch = opts.orchestrator;
   if (opts.log) _log = opts.log;
+  // B2：宿主可注入动作白名单与兼容开关（必须在 _loadJobs 回灌前设好，否则落盘校验用旧档）。
+  if (opts.allowedActions) _allowedActions = opts.allowedActions;
+  if (typeof opts.allowRawJs === 'boolean') _allowRawJs = opts.allowRawJs;
   // 落盘路径：优先用注入的 storePath，否则用 Electron userData
   if (opts.storePath) _storePath = opts.storePath;
   else {
@@ -90,11 +128,27 @@ function initScheduler(opts = {}) {
 }
 
 // 反序列化计划的 step.run（字符串 -> async 函数），与 main.js orch:run 同一套规则
-// 同时把字符串原文存进 runSrc，供落盘时还原（P4-⑤）
+// B2：结构化动作走注册表调用，不再 new Function；自由 JS 仅在 allowRawJs=true 时编译。
+// 编译期 fail-closed：守卫不过直接抛错，_fire 会捕获并记 sched.fail，绝不执行。
 function _hydrate(plan) {
   const steps = (plan.steps || []).map((s) => {
     const runStr = (typeof s.run === 'string') ? s.run : (s.runSrc || '');
-    const fn = (typeof s.run === 'function') ? s.run : new Function('ctx', `return (async () => { ${runStr} })()`);
+    let fn;
+    if (typeof s.run === 'function') {
+      fn = s.run;
+    } else {
+      const gErr = _compileStepGuard(runStr);
+      if (gErr) throw new Error(`step ${s.id} 编译拒绝: ${gErr}`);
+      const act = _parseAction(runStr);
+      if (act) {
+        const target = _allowedActions[act.call];
+        fn = (ctx) => target(ctx, act.args);
+      } else {
+        // 自由 JS 兼容路径（allowRawJs=true）。首次走这条路时提示迁移到动作白名单。
+        if (!_rawJsWarned) { _rawJsWarned = true; _log('WARN', '[SCHED] 任务使用自由 JS（allowRawJs=true）。建议迁移到 allowedActions 动作白名单并关闭 allowRawJs。'); }
+        fn = new Function('ctx', `return (async () => { ${runStr} })()`);
+      }
+    }
     return {
       id: String(s.id), sub: String(s.sub || 'scheduler'), pool: s.pool === 'cpu' ? 'cpu' : 'io',
       name: String(s.name || s.id), needs: Array.isArray(s.needs) ? s.needs.map(String) : [],
@@ -180,6 +234,9 @@ function _validatePlan(plan) {
     if (runStr === null) continue; // 宿主直接传函数（不持久化），历史用法保留
     if (typeof runStr !== 'string' || !runStr.trim()) return `step ${s.id} 的 run 须为非空字符串`;
     if (_utf8Bytes(runStr) > RUN_MAX_BYTES) return `step ${s.id} 的 run 超过 ${RUN_MAX_BYTES}B 上限`;
+    // B2 安全档：结构化动作须已注册；自由 JS 仅当 allowRawJs=true
+    const gErr = _compileStepGuard(runStr);
+    if (gErr) return `step ${s.id}: ${gErr}`;
     const id = String(s.id == null ? '' : s.id);
     if (!id || _utf8Bytes(id) > ID_MAX_BYTES) return `step id 须为非空字符串且 ≤${ID_MAX_BYTES}B`;
     if (ids.has(id)) return `step id 重复: ${id}`;
