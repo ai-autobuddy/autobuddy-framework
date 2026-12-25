@@ -53,6 +53,14 @@
 | 🖥️ 在线体验 | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
 
+### 💬 交流群
+
+| 群 | 群号 |
+| --- | --- |
+| 💬 AutoBuddy-OPC 开源交流 Q 群 | **1137207843** |
+| 🔀 大模型中转调度站交流 Q 群 | **1067994827** |
+| 🔑 源头 Token 自助采购 Q 群 | **1127592429** |
+
 ### 🎯 它解决什么问题
 
 | ・ 痛点 | ・ 框架的答案 |
