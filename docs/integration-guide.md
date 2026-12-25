@@ -205,7 +205,7 @@ if (gate.isNeedsConfirm(target, cmd)) {
 | 模块 | 一行职责 |
 | --- | --- |
 | `dn-artifacts-main.js` | 产物落盘：`<root>/<子系统>/<日期>/` + `meta.json` + `_manifest.json` |
-| `dn-updater.js` | 清单驱动的一键更新：比对版本、下载、md5 校验、安装 |
+| `dn-updater.js` | 清单驱动的一键更新：比对版本、下载、MD5／SHA-256 流式校验、安装 |
 | `engine-installer.js` | 引擎安装器：边下边并、可中断、支持分卷 |
 
 ```js
@@ -221,7 +221,7 @@ const r = await upd.check();
 **接入要点**
 
 ▪ **框架不绑定任何发布源**。`manifestUrl` 必须由你传入（或设环境变量 `AB_MANIFEST_URL`）。**没配就完全不做更新检查**（fail-closed），而不是拿一个空地址去发请求
-▪ 更新清单格式就一份 JSON：版本号 / 直链 / 体积 / md5 / 更新说明。**md5 对不上就拒绝执行**，防半包与被替换
+▪ 更新清单格式就一份 JSON：版本号 / 直链 / 体积 / MD5 或 SHA-256 / 更新说明。下载时按提供的摘要进行 **MD5／SHA-256 流式校验**，对不上就拒绝执行，防半包与被替换
 ▪ `engine-installer` 解压调的是 Windows 10 1803+ 自带的 `tar.exe`（bsdtar，通吃 zip / tar.gz / zip64），**不引第三方解压库**，客户机上不需要额外装东西
 
 ---
