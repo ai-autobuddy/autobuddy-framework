@@ -49,9 +49,20 @@
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
 | 🔖 版本 | `v0.3.0` ・ 范围收敛 ＋ 框架层增量同步 |
 | 📦 当前批次 | 30 个核心模块 + 3 个真机可跑脚本 + 1 个接入示例 |
-| 🌐 官网 | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
-| 🖥️ 在线体验 | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
+
+### 🔗 相关链接
+
+| ・ 资源 | ・ 地址 |
+| --- | --- |
+| 🌐 **官网** | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
+| 🖥️ **网页版真实体验** | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
+| 🧩 **集成客户端演示版** | <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/client/</a> |
+| 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
+| 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
+| 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
+
+> 💡 **新标签打开**：按住 **Ctrl**（macOS 为 **⌘**）点击任意链接，可在新标签页打开，不离开本页。
 
 ### 💬 交流群
 
@@ -88,19 +99,6 @@
 - 🔁 **断了能续**：关页面、断网、休眠都不让已完成部分白做
 - 🛡️ **数据主权**：零留存是架构决定的硬约束，不是隐私政策里的承诺
 - 🔌 **低接入成本**：6 字段注册成子系统，一条 `POST /v1/tool/call` 即可被外部调用
-
-### 🔗 相关链接
-
-| ・ 资源 | ・ 地址 |
-| --- | --- |
-| 🌐 **官网** | <a href="https://autobuddy.com.cn/" target="_blank" rel="noopener noreferrer">https://autobuddy.com.cn/</a> |
-| 🖥️ **网页版真实体验** | <a href="https://daniu-ai.com/autobuddy/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/</a> |
-| 🧩 **集成客户端演示版** | <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/client/</a> |
-| 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
-| 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
-| 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
-
-> 💡 **新标签打开**：按住 **Ctrl**（macOS 为 **⌘**）点击任意链接，可在新标签页打开，不离开本页。
 
 ---
 
