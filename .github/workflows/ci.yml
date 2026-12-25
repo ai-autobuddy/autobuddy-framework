@@ -35,6 +35,9 @@ jobs:
       - name: 安装依赖
         run: npm install --no-audit --no-fund
 
+      - name: 全量测试
+        run: npm test
+
       - name: 模块清单与许可头自检
         run: npm run verify
 

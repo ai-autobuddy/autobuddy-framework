@@ -166,6 +166,7 @@ curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 ```
 
 ▪ `npm run verify` 克隆后实测输出：`core/ 19 modules`、`server/ 11 modules`、`30 modules / 641 KB`、`OK` —— 看到 `OK` 就说明环境对了（KB 数按检出行尾计算，Windows 本地 CRLF 检出会略高，属正常）
+▪ `npm test` 跑全量安全与功能测试（56 项），覆盖本机文件边界、网络传输额度、会话持久化、调度器结构化校验与动作白名单、WebView 权限档位
 ▪ 端口可用 `AB_FRAMEWORK_PORT` 覆盖，监听地址可用 `AB_FRAMEWORK_HOST` 覆盖
 ▪ 除 `qrcode` 外**无运行时依赖**；`better-sqlite3` 是可选依赖，装不上会自动降级，不影响任何功能
 
