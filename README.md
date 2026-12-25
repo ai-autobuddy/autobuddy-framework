@@ -7,6 +7,10 @@
 <p align="center"><strong>让 AI 智能体有地方「住」</strong><br/>
 本地优先 · 可插拔的智能体宿主框架　｜　调度 · 编排 · 通知 · 安全 · 多端分发</p>
 
+<p align="center">
+<a href="README.md"><b>中文</b></a> ・ <a href="README.en.md"><b>English</b></a>
+</p>
+
 <div align="center">
 
 <a href="LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
@@ -48,7 +52,7 @@
 | 📜 许可 | Apache-2.0（商标与品牌资产不在授权范围内） |
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
 | 🔖 版本 | `v0.3.0` ・ 范围收敛 ＋ 框架层增量同步 |
-| 📦 当前批次 | 30 个核心模块 + 3 个真机可跑脚本 + 1 个接入示例 |
+| 📦 当前批次 | 31 个核心模块 + 3 个真机可跑脚本 + 1 个接入示例 |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
 
 ### 🔗 相关链接
@@ -88,7 +92,7 @@
 | --- | --- |
 | 🧠 有 AI 智能体 / 垂直能力的团队 | 按 `SUB_META` 6 字段接入，立即获得调度、编排、通知、权限、多端分发 |
 | 🛠️ 想把 AI 能力嵌进自己产品的开发者 | 开放 API：只改一个 `base_url`，OpenAI SDK 直接可用 |
-| 📚 想读框架源码、提改进建议的工程师 | 30 个模块可读、可提 Issue、可提 PR |
+| 📚 想读框架源码、提改进建议的工程师 | 31 个模块可读、可提 Issue、可提 PR |
 | 🏢 关注数据主权的团队 | 零留存 + 四条自接存储通道，产物终点由自己指定 |
 
 ### 📑 ✨ 你会得到什么
@@ -160,7 +164,7 @@ git clone https://github.com/ai-autobuddy/autobuddy-framework.git
 cd autobuddy-framework
 npm install
 
-npm run verify      # 只读自检：30 个模块 + SPDX 头 + 合规文件
+npm run verify      # 只读自检：31 个模块 + SPDX 头 + 合规文件
 npm start           # 最小服务骨架，默认 127.0.0.1:5180
 ```
 
@@ -171,7 +175,7 @@ curl http://127.0.0.1:5180/health     # {"ok":true,...}
 curl http://127.0.0.1:5180/v1/docs    # 本批次可用端点与后续计划
 ```
 
-▪ `npm run verify` 克隆后实测输出：`core/ 19 modules`、`server/ 11 modules`、`30 modules / 641 KB`、`OK` —— 看到 `OK` 就说明环境对了（KB 数按检出行尾计算，Windows 本地 CRLF 检出会略高，属正常）
+▪ `npm run verify` 克隆后实测输出：`core/ 20 modules`、`server/ 11 modules`、`31 modules / 679 KB`、`OK` —— 看到 `OK` 就说明环境对了（KB 数按检出行尾计算，Windows 本地 CRLF 检出会略高，属正常）
 ▪ `npm test` 跑全量安全与功能测试（56 项），覆盖本机文件边界、网络传输额度、会话持久化、调度器结构化校验与动作白名单、WebView 权限档位
 ▪ 端口可用 `AB_FRAMEWORK_PORT` 覆盖，监听地址可用 `AB_FRAMEWORK_HOST` 覆盖
 ▪ 除 `qrcode` 外**无运行时依赖**；`better-sqlite3` 是可选依赖，装不上会自动降级，不影响任何功能
@@ -267,7 +271,7 @@ c  = { ok: true, output: 'item-1/item-2' }
 
 **关于「标准答案」的提醒**
 
-`core/` 里 19 个模块中，**17 个能在纯 Node 里直接 `require`**（本机逐文件实测），可以单独加载、单独测试、单独拷走；**2 个是硬依赖 Electron** —— `subsystem-host.js`、`resource-manager.js`，脱离 Electron 连加载都失败。其中 `self-heal.js`、`scheduler.js` 属**延迟加载**：顶部不写死 `require('electron')`，用到时才 `try/catch` 引入，所以纯 Node 能 `require`、能单测，但真跑起来要宿主。写第一个集成时**先从纯 Node 那批开始**，能省掉起宿主的麻烦。完整清单（含「怎么加载」三档标注）在[接入指南 · 第五节](docs/integration-guide.md#五模块清单与职责)。
+`core/` 里 20 个模块中，**17 个能在纯 Node 里直接 `require`**（本机逐文件实测），可以单独加载、单独测试、单独拷走；**2 个是硬依赖 Electron** —— `subsystem-host.js`、`resource-manager.js`，脱离 Electron 连加载都失败。其中 `self-heal.js`、`scheduler.js` 属**延迟加载**：顶部不写死 `require('electron')`，用到时才 `try/catch` 引入，所以纯 Node 能 `require`、能单测，但真跑起来要宿主。写第一个集成时**先从纯 Node 那批开始**，能省掉起宿主的麻烦。完整清单（含「怎么加载」三档标注）在[接入指南 · 第五节](docs/integration-guide.md#五模块清单与职责)。
 
 **发布阶段说明**：本仓库处于「框架壳开源」的首批，公开的是**框架层核心模块源码**；`web/src/` 仍为占位，业务端点与完整运行时尚未随本批次开放。上面这些脚本是**真实可运行的最小骨架**，不是完整产品。CLI 脚手架按批次补齐（见[路线图](#十三路线图)）。
 
@@ -302,7 +306,7 @@ c  = { ok: true, output: 'item-1/item-2' }
                                ▼  ipcMain.handle / ipcMain.on
         ┌────────────────────────────────────────────────────┐
         │  Main Process  ○ 宿主 · 调度 · 编排 · 权限          │
-        │  core/         ○ 19 个模块                         │
+        │  core/         ○ 20 个模块                         │
         └──────────────────────┬─────────────────────────────┘
                                ▼
         ┌────────────────────────────────────────────────────┐
@@ -570,7 +574,7 @@ c  = { ok: true, output: 'item-1/item-2' }
 
 | 路径 | 内容 | 数量 |
 | --- | --- | --- |
-| `core/` | 桌面主进程框架模块：宿主、调度、编排、通知、权限、自愈、更新 | 19 个 `.js` |
+| `core/` | 桌面主进程框架模块：宿主、调度、编排、通知、权限、自愈、更新 | 20 个 `.js` |
 | `server/` | 本地服务能力层：工具、MCP、浏览器驱动、写前快照、会话、ASR | 11 个 `.js` |
 | `web/src/` | 前端投影区（占位，按批次开放） | 占位 |
 | `scripts/serve.js` | 最小本地服务骨架：`/health` `/v1/docs` | 1 |
@@ -664,7 +668,7 @@ c  = { ok: true, output: 'item-1/item-2' }
 
 接入后自动获得：宿主生命周期保障 ・ 三类触发调度 ・ 流程编排 ・ 统一通知 ・ 权限与确认 ・ 多端分发 ・ 产物交付。
 
-> 📘 **完整分步指南见 [docs/integration-guide.md](docs/integration-guide.md)** —— 含五层接入顺序、每层最小代码、19 个模块的职责与依赖表、以及「什么该你自己写」的边界清单。下面这一节是速查版。
+> 📘 **完整分步指南见 [docs/integration-guide.md](docs/integration-guide.md)** —— 含五层接入顺序、每层最小代码、20 个模块的职责与依赖表、以及「什么该你自己写」的边界清单。下面这一节是速查版。
 
 ### 🏁 10.2 扩展点规范
 
@@ -766,7 +770,7 @@ c  = { ok: true, output: 'item-1/item-2' }
 | 阶段 | 目标 | 状态 |
 | --- | --- | --- |
 | 阶段一 · 框架能力公开 | 公布框架技术参数与扩展点规范 | ✅ 已随白皮书 V5.0 完成 |
-| 阶段二 · 框架壳开源仓库开放 | 框架层代码开放可读、可提 Issue、可提 PR | 🟢 本仓库：30 个核心模块 + 可运行骨架已开放 |
+| 阶段二 · 框架壳开源仓库开放 | 框架层代码开放可读、可提 Issue、可提 PR | 🟢 本仓库：31 个核心模块 + 可运行骨架已开放 |
 | 阶段三 · 示例与接入文档补齐 | 接入指南、CLI 脚手架、更多可运行示例 | ○ 按批次推进（本批次已交付最小骨架与 1 个示例） |
 | 阶段四 · 首批智能体子系统集成共创 | 外部团队完成接入并在生态中公示 | ○ 时间待定 |
 | 阶段五 · 框架与生态共治 | 由社区共同演进框架标准 | ○ 时间待定 |
