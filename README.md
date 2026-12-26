@@ -70,7 +70,7 @@
 | 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
-| 🧱 **同组织另一仓** `daniu-ai-agents`（集成客户端外壳：顶栏排版基座 ＋ 子系统插拔规范） | <a href="https://github.com/ai-autobuddy/daniu-ai-agents" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/daniu-ai-agents</a> |
+| 🧱 **同组织另一仓** `DaNiu-AI-Agents`（AI 集成智能体大厦：顶栏排版基座 ＋ 子系统插拔规范） | <a href="https://github.com/ai-autobuddy/DaNiu-AI-Agents" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/DaNiu-AI-Agents</a> |
 
 <p align="center">
   <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">
@@ -174,7 +174,7 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 | 仓 | 层次 | 管什么 |
 | --- | --- | --- |
 | `autobuddy-framework`（本仓） | **框架层** | 宿主生命周期、任务调度、流程编排、权限确认、多端分发 |
-| [`daniu-ai-agents`](https://github.com/ai-autobuddy/daniu-ai-agents) | **外壳层** | 集成客户端的顶栏排版基座 ＋ 可插拔子系统注册表（一个智能体一格菜单） |
+| [`DaNiu-AI-Agents`](https://github.com/ai-autobuddy/DaNiu-AI-Agents) | **外壳层（大厦）** | AI 集成智能体大厦的顶栏排版基座 ＋ 可插拔子系统注册表（一个智能体一格菜单） |
 
 > 框架管「活怎么跑顺」，外壳管「智能体住哪儿、怎么排成一条菜单」。两者都开源，但都不含商业子系统实现。
 

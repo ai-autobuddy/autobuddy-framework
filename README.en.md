@@ -67,6 +67,7 @@ Beyond the **agent capabilities of a traditional AI assistant**, its core is a f
 | 📘 Business whitepaper V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 Operation docs | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 This repository | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
+| 🧱 **Sibling repository** `DaNiu-AI-Agents` (the AI integrated-agent building: top-bar layout foundation + subsystem plugin spec) | <a href="https://github.com/ai-autobuddy/DaNiu-AI-Agents" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/DaNiu-AI-Agents</a> |
 
 <p align="center">
   <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">
