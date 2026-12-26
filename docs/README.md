@@ -18,17 +18,17 @@
 
 ## 图片资源
 
-`images/` 下是本项目产品形态的实拍截图。README 正文只引用 `05-subsystems.png`（子系统工作台）一张，其余作为资源保留在仓库内，供文档或后续页面按需引用：
+`images/` 下是本项目产品形态的实拍截图（**均为浅色主题实拍**）。README 正文共引用 6 张图 ＋ 1 张客户端演示图，按章节顺序编号：
 
 | 文件 | 内容 | README 正文引用 |
 | --- | --- | --- |
-| `05-subsystems.png` | 子系统工作台 | ✅ 是（图 1） |
-| `00-home.png` | 主界面 | ○ 否 |
-| `01-chat-and-tasks.png` | 对话与任务 | ○ 否 |
-| `02-six-departments.png` | 六大部门 | ○ 否 |
-| `03-automation-templates.png` | 自动化模板 | ○ 否 |
-| `04-workflow-canvas.png` | 流程画布 | ○ 否 |
-| `06-client-demo.png` | 桌面客户端 | ○ 否 |
+| `00-home.png` | 主界面（首页） | ✅ 是（图 1） |
+| `01-chat-and-tasks.png` | 对话与任务 | ✅ 是（图 2） |
+| `02-six-departments.png` | 六大部门 | ✅ 是（图 3） |
+| `03-automation-templates.png` | 自动化模板 | ✅ 是（图 4） |
+| `04-workflow-canvas.png` | 流程画布 | ✅ 是（图 5） |
+| `05-subsystems.png` | 子系统工作台 | ✅ 是（图 6） |
+| `06-client-demo.png` | 集成客户端演示版 | ✅ 是（相关链接下方，可点击跳转） |
 | `logo.png` | 项目标识 | ✅ 是（页首 logo） |
 
 ---

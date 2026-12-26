@@ -42,6 +42,9 @@
 
 > 🟢 **一句话**：框架负责让链路跑顺、成果收口；LLM 负责思考；智能体与子系统负责执行；你只负责**给出目标**和**最后那一下拍板**。
 
+![AutoBuddy 首页界面](docs/images/00-home.png)
+
+<p align="center"><sub>🖼️ 图 1　AutoBuddy 首页界面（浅色主题实拍）：六大部门一键切换，一句话下达目标</sub></p>
 
 ### 🧾 项目速览
 
@@ -55,6 +58,8 @@
 | 📦 当前批次 | 31 个核心模块 + 3 个真机可跑脚本 + 1 个接入示例 |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
 
+> 🖼️ **关于本文截图**：以下图片取自 AutoBuddy 操作文档与真实产品界面，**均为浅色主题实拍**，用于说明交互形态；界面内计数随版本变化，公开口径以<a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">商业白皮书 V5.0</a>为准。
+
 ### 🔗 相关链接
 
 | ・ 资源 | ・ 地址 |
@@ -66,6 +71,14 @@
 | 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
 | 🧱 **同组织另一仓** `daniu-ai-agents`（集成客户端外壳：顶栏排版基座 ＋ 子系统插拔规范） | <a href="https://github.com/ai-autobuddy/daniu-ai-agents" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/daniu-ai-agents</a> |
+
+<p align="center">
+  <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">
+    <img src="docs/images/06-client-demo.png" alt="AutoBuddy 集成客户端演示版界面实拍" width="900" />
+  </a>
+</p>
+
+<p align="center"><sub>▲ <b>集成客户端演示版</b>：中枢调度下的完整客户端形态实拍（浅色主题）。点击图片即可进入 <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">www.daniu-ai.com/client/</a></sub></p>
 
 > 💡 **新标签打开**：按住 **Ctrl**（macOS 为 **⌘**）点击任意链接，可在新标签页打开，不离开本页。
 
@@ -86,6 +99,10 @@
 | 🟡 **黑箱执行**：转圈半天，不知道它在查资料还是卡住了 | 7 主状态 + 23 类实时事件，三层呈现全程可追溯 |
 | 🟣 **中断归零**：断网、关页面，几十分钟的活白做 | 断点续跑、只重派做坏的那一段 |
 | 🔵 **数据不放心**：会话与产物留在别人服务器上 | 零留存架构：正文只落用户本机，服务器只存元数据 |
+
+![操作文档「对话与任务」实拍：一句话下达任务的三种方式](docs/images/01-chat-and-tasks.png)
+
+<p align="center"><sub>🖼️ 图 2　操作文档「对话与任务」界面（浅色主题实拍）：直接说 / 快捷标签 + 补充 / ＠ 与 / 指令，三种下达方式</sub></p>
 
 ### 👥 谁适合用
 
@@ -423,6 +440,10 @@ c  = { ok: true, output: 'item-1/item-2' }
 
 前四个解决「公司怎么运转」，第五个解决「货怎么造出来」，第六个解决「货怎么卖出去」。
 
+![六大部门 AI Team 实拍](docs/images/02-six-departments.png)
+
+<p align="center"><sub>🖼️ 图 3　六大部门以「AI 团队」形态就位：每个部门可独立指派、查看状态</sub></p>
+
 | 链路 | 编排路径 | 解决什么问题 |
 | --- | --- | --- |
 | 内容日更链路 | 工作流引擎（定时触发）→ 传媒集团（成稿）→ 品牌视觉部（配图）→ 增长营销部（标题） | 稳定产出不断更 |
@@ -458,6 +479,14 @@ c  = { ok: true, output: 'item-1/item-2' }
 | 工作流节点 | `llm` 模型调用 ・ `tool` 能力调用 ・ `condition` 条件分流 | DAG 遍历带步数上限与环检测 |
 
 一条自动化可以有多个步骤，按顺序执行、上一步结果作为下一步输入，单步失败可选择继续或中止，最多自动重试三次。这不是「定时提醒」，而是**一条能自己跑完的业务流水线**。
+
+![自动化模板实拍](docs/images/03-automation-templates.png)
+
+<p align="center"><sub>🖼️ 图 4　自动化模板：定时 / 间隔 / 事件触发，按部门分类，一键启动</sub></p>
+
+![工作流画布实拍](docs/images/04-workflow-canvas.png)
+
+<p align="center"><sub>🖼️ 图 5　可视化工作流画布：起始 → 条件 / 工具 / 模型节点 → 结束</sub></p>
 
 ### 📊 5.7 执行透明：过程不再是黑箱
 
@@ -665,7 +694,7 @@ c  = { ok: true, output: 'item-1/item-2' }
 
 ![21 个子系统实拍](docs/images/05-subsystems.png)
 
-<p align="center"><sub>🖼️ 图 1　子系统工作台（浅色主题实拍）：每个子系统都是一个「可随时上岗的商业岗位」，共 21 项</sub></p>
+<p align="center"><sub>🖼️ 图 6　子系统工作台（浅色主题实拍）：每个子系统都是一个「可随时上岗的商业岗位」，共 21 项</sub></p>
 
 
 ---

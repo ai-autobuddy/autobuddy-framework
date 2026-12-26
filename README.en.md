@@ -39,6 +39,10 @@ Beyond the **agent capabilities of a traditional AI assistant**, its core is a f
 
 > 🟢 **In one line**: the framework keeps the pipeline running and the results collected; the LLM thinks; agents and subsystems execute; you **set the goal** and **make the final call**.
 
+![AutoBuddy home screen](docs/images/00-home.png)
+
+<p align="center"><sub>🖼️ Figure 1 — AutoBuddy home screen (light theme, real screenshot): switch among six departments with one click and state your goal in one sentence</sub></p>
+
 ### 🧾 At a glance
 
 | Item | Detail |
@@ -51,6 +55,8 @@ Beyond the **agent capabilities of a traditional AI assistant**, its core is a f
 | 📦 This batch | 31 core modules + 3 runnable scripts + 1 integration example |
 | 👥 For | AI agent teams · vertical capability providers · developers embedding AI into their own products |
 
+> 🖼️ **About the screenshots**: the images below come from AutoBuddy's operation docs and the real product UI. **All are light-theme real screenshots**, used to illustrate interaction patterns; on-screen counts change between versions — for public figures refer to the <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">business whitepaper V5.0</a>.
+
 ### 🔗 Related links
 
 | Resource | URL |
@@ -61,6 +67,14 @@ Beyond the **agent capabilities of a traditional AI assistant**, its core is a f
 | 📘 Business whitepaper V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 Operation docs | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 This repository | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
+
+<p align="center">
+  <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">
+    <img src="docs/images/06-client-demo.png" alt="AutoBuddy integrated client demo, real screenshot" width="900" />
+  </a>
+</p>
+
+<p align="center"><sub>▲ <b>Integrated client demo</b>: the full client form under hub orchestration (light theme, real screenshot). Click the image to open <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">www.daniu-ai.com/client/</a></sub></p>
 
 > 💡 **Open in a new tab**: hold **Ctrl** (**⌘** on macOS) and click any link to open it without leaving this page.
 
@@ -81,6 +95,10 @@ Beyond the **agent capabilities of a traditional AI assistant**, its core is a f
 | 🟡 **Black-box execution**: a spinner for ages with no idea what's happening | 7 main states + 23 real-time event types, three-layer presentation, fully traceable |
 | 🟣 **Lost work on interruption**: a dropped connection or closed page wastes tens of minutes | Resume from checkpoints; only re-dispatch the part that broke |
 | 🔵 **Data distrust**: sessions and artifacts stored on someone else's server | Zero-retention architecture: content lands only on your machine; the server stores only metadata |
+
+![Operation docs "Chat & tasks", real screenshot: three ways to assign a task in one sentence](docs/images/01-chat-and-tasks.png)
+
+<p align="center"><sub>🖼️ Figure 2 — operation docs "Chat & tasks" (light theme, real screenshot): just say it / quick tags + details / ＠ and / commands — three ways to assign a task</sub></p>
 
 ### 👥 Who it's for
 
@@ -407,6 +425,10 @@ Even at L3, **two things are never outsourced**: **taste** (AI can give you 10 t
 
 The first four keep the company running, the fifth makes the product, the sixth sells it.
 
+![Six departments as an AI team, real screenshot](docs/images/02-six-departments.png)
+
+<p align="center"><sub>🖼️ Figure 3 — six departments in place as an "AI team": each department can be assigned independently and its status checked</sub></p>
+
 | Pipeline | Orchestration path | Problem solved |
 | --- | --- | --- |
 | Daily content | Workflow engine (scheduled trigger) → media group (draft) → brand & visual (images) → growth (titles) | Steady output, never breaks |
@@ -442,6 +464,14 @@ Both loops must close — a missing one breaks the chain. Creation-only means "w
 | Workflow nodes | `llm` model call · `tool` capability call · `condition` conditional branch | DAG traversal with step caps and cycle detection |
 
 One automation can have many steps, run in order with each step's output feeding the next; a single step's failure can continue or abort, with up to three automatic retries. This isn't a "scheduled reminder" — it's **a business pipeline that runs itself to completion**.
+
+![Automation templates, real screenshot](docs/images/03-automation-templates.png)
+
+<p align="center"><sub>🖼️ Figure 4 — automation templates: scheduled / interval / event triggers, grouped by department, start with one click</sub></p>
+
+![Workflow canvas, real screenshot](docs/images/04-workflow-canvas.png)
+
+<p align="center"><sub>🖼️ Figure 5 — visual workflow canvas: start → condition / tool / model nodes → end</sub></p>
 
 ### 📊 5.7 Execution transparency: no more black box
 
@@ -649,7 +679,7 @@ These are public figures for the **AutoBuddy product and ecosystem**, describing
 
 ![21 subsystems, real screenshot](docs/images/05-subsystems.png)
 
-<p align="center"><sub>🖼️ Figure 1 — subsystem workbench (light theme, real screenshot): each subsystem is a "commercial role ready on demand", 21 in total</sub></p>
+<p align="center"><sub>🖼️ Figure 6 — subsystem workbench (light theme, real screenshot): each subsystem is a "commercial role ready on demand", 21 in total</sub></p>
 
 ---
 
