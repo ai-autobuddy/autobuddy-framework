@@ -529,6 +529,10 @@ Results from all three tiers are fused via **RRF re-ranking** and labeled with w
 
 Whether the founder is on a high-speed train, on-site with a client, or on vacation, they can still dispatch work, stop long tasks, and save good output back to the knowledge base; desktop workflows keep running, both ends mirrored with real-time state sync.
 
+![Remote control from mobile, real screenshot](docs/images/07-mobile-control.jpg)
+
+<p align="center"><sub>🖼️ Figure 6 — the AutoBuddy desktop main screen reads the same way: "Chat & tasks" in the left column, the workspace in the middle, and a virtual mouse lets you click directly</sub></p>
+
 ### 🛠️ 5.11 Delivery: five artifact types + five real actions
 
 | Artifacts | Real actions |
@@ -679,7 +683,7 @@ These are public figures for the **AutoBuddy product and ecosystem**, describing
 
 ![21 subsystems, real screenshot](docs/images/05-subsystems.png)
 
-<p align="center"><sub>🖼️ Figure 6 — subsystem workbench (light theme, real screenshot): each subsystem is a "commercial role ready on demand", 21 in total</sub></p>
+<p align="center"><sub>🖼️ Figure 7 — subsystem workbench (light theme, real screenshot): each subsystem is a "commercial role ready on demand", 21 in total</sub></p>
 
 ---
 
