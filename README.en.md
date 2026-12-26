@@ -576,6 +576,8 @@ Unified intake, unified protocol, smart routing, automatic fallback, multi-key r
 | `scripts/build-web.js` | Front-end projection build hook | 1 |
 | `examples/sample-tool-advisor/` | 6-field `SUB_META` integration example | 1 |
 | `examples/sample-minimal-host/` | Runnable minimal host: task-bus concurrency and timeout release | 1 |
+| `examples/sample-tool-gallery/` | [AI tool gallery example](examples/sample-tool-gallery/): static subsystem (18 categories · 2,576 tool cards) | 1 |
+| `examples/sample-skill-gallery/` | [Skill gallery example](examples/sample-skill-gallery/): static subsystem (75,682 skills · 25 categories) | 1 |
 | `docs/` | [Doc index](docs/README.md) + [integration guide](docs/integration-guide.md) + real screenshots | 2 docs + 8 images |
 | `licenses/` | Third-party component license texts (incl. full JSZip, Noto Sans SC OFL) | 9 |
 | `LICENSE` `NOTICE` `THIRD-PARTY-NOTICES.md` | Apache-2.0 text, 4(d) notice, third-party attribution list | 3 |

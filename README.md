@@ -582,6 +582,8 @@ c  = { ok: true, output: 'item-1/item-2' }
 | `scripts/build-web.js` | 前端投影构建钩子 | 1 |
 | `examples/sample-tool-advisor/` | 6 字段 `SUB_META` 接入示例 | 1 |
 | `examples/sample-minimal-host/` | 可运行的最小宿主：任务总线并发与超时归还 | 1 |
+| `examples/sample-tool-gallery/` | [AI 工具宝库示例](examples/sample-tool-gallery/)：静态子系统（18 分类 · 2,576 张工具卡） | 1 |
+| `examples/sample-skill-gallery/` | [超级技能库示例](examples/sample-skill-gallery/)：静态子系统（75,682 条技能 · 25 分类） | 1 |
 | `docs/` | [文档索引](docs/README.md) ＋ [接入指南](docs/integration-guide.md) ＋ 实拍截图 | 2 篇 + 8 图 |
 | `licenses/` | 第三方组件许可原文（含 JSZip 全文、Noto Sans SC OFL） | 9 份 |
 | `LICENSE` `NOTICE` `THIRD-PARTY-NOTICES.md` | Apache-2.0 正文、4(d) 声明、第三方署名清单 | 3 份 |
