@@ -129,10 +129,14 @@ function blockDirs() {
     ['/System', '/usr', '/bin', '/sbin', '/etc', '/var', '/private', '/Library', '/boot', '/dev', '/proc', '/sys']
       .forEach(add);
   }
+  // 环境变量显式声明的受保护目录（非 Windows 上只有显式设置才生效）。
+  // 自定义安装位置时宿主可覆盖；也让「写保护区逃逸」用例在非 Windows 上同样可验。
+  ['ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'ProgramData', 'SystemRoot', 'windir']
+    .forEach((k) => { if (process.env[k]) add(process.env[k]); });
   // 本程序自己的地盘：bff → autobuddy → vendor → 壳根
   try { add(path.resolve(__dirname, '..', '..', '..')); } catch (_) {}
   try { add(path.resolve(__dirname)); } catch (_) {}
-  return out.filter(Boolean);
+  return Array.from(new Set(out.filter(Boolean)));
 }
 
 // kind: 'write' | 'read'

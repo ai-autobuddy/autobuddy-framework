@@ -87,7 +87,11 @@ class SessionStore {
     this.db = null;
     this.useSqlite = false;
 
-    if (Database) {
+    // 显式传入 .json 路径时只能走 JSON 存储：better-sqlite3 会无视后缀直接在
+    // 该路径建出 SQLite 库，紧接着 JSON 读取把二进制库当坏 JSON 隔离并抛错。
+    // 没装 better-sqlite3 时（如未编译原生模块）一律 JSON，与平台无关。
+    const jsonOnly = /\.json$/i.test(this.dbPath);
+    if (Database && !jsonOnly) {
       try {
         this.db = new Database(this.dbPath);
         this.db.exec(`
@@ -114,6 +118,8 @@ class SessionStore {
         this.db = null;
         this.useSqlite = false;
       }
+    } else if (jsonOnly) {
+      console.log('[SessionStore] JSON 会话存储: ' + this.dbPath);
     } else {
       console.log('[SessionStore] better-sqlite3 未安装，fallback 到 JSON 文件');
     }

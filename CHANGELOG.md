@@ -6,6 +6,21 @@
 
 ---
 
+## [未发布]
+
+在安装了可选原生依赖 `better-sqlite3` 的 Linux 环境里，测试与运行暴露出两处平台相关缺陷，一并修复。模块导出与调用形态不变。
+
+### 修复
+
+▪ **会话存储**：显式传入 `.json` 路径时改用 JSON 存储，不再交给 `better-sqlite3` 打开——此前在装了该可选依赖的环境，构造 `new SessionStore('…/sessions.json')` 会直接把该文件写成 SQLite 库，紧接着的 JSON 读取把二进制库当坏 JSON 隔离并抛 `SESSION_JSON_CORRUPT`。`.db` 路径与无参默认路径行为不变
+▪ **写保护区**：`ProgramFiles` ・ `ProgramFiles(x86)` ・ `ProgramW6432` ・ `ProgramData` ・ `SystemRoot` ・ `windir` 环境变量声明的目录，在非 Windows 平台同样计入写入黑名单（此前只在 Windows 分支生效）；重复项自动去重
+
+### 验证
+
+▪ `npm test`：**56 项通过、0 失败**（含模拟已安装 `better-sqlite3` 的环境）；`npm run verify` 通过
+
+---
+
 ## [0.3.1] - 2026-12-25
 
 本机边界、网络传输额度与会话持久化安全修复。既有 30 个模块的导出保持兼容；截图输出、产物导入/同名覆盖及保存失败的**行为约束收紧**，接入方请阅读下方说明。
