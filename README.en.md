@@ -33,11 +33,11 @@ Local-first, pluggable agent host framework　｜　Scheduling · Orchestration 
 
 **AutoBuddy Framework is the open-sourced framework layer of AutoBuddy, the AI orchestration hub.**
 
-It doesn't ship any single AI capability. Instead, it provides a foundation where agents can **live, get scheduled, and deliver** — host lifecycle, task scheduling, workflow orchestration, unified notification, permission confirmation, and multi-device delivery are all owned by the framework, so integrators focus only on what they do best.
+It is a **genuinely multi-device** AI scheduling-and-execution system for the **One-Person Company (OPC)**; it natively supports **multiple AI departments** + **multiple agent subsystems** + **multi-plugin integration** to assemble an **AI legion that stands ready for dispatch at any moment**.
 
-The framework serves the **One-Person Company (OPC)** — a business run by one person (or a tiny team) that completes full workflows with AI and automation. The product organizes the capabilities a one-person company needs into **six AI departments**, plus 21 subsystems and a top-tier agent ecosystem, giving a solo founder the productivity of a full team.
+Beyond the **agent capabilities of a traditional AI assistant**, its core is a foundation where **AI agents can move in, get scheduled, and be delivered**: **host lifecycle, task scheduling, workflow orchestration, unified notification, permission confirmation, and multi-device delivery** are all owned by the framework, so integrators focus only on what they do best — and achieve a **private-deployment AI ecosystem loop**.
 
-> 🟢 **In one line**: the framework keeps the pipeline running and the results collected; the LLM thinks; agents and subsystems execute; you set the goal and make the final call.
+> 🟢 **In one line**: the framework keeps the pipeline running and the results collected; the LLM thinks; agents and subsystems execute; you **set the goal** and **make the final call**.
 
 ### 🧾 At a glance
 
