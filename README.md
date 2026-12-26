@@ -65,6 +65,7 @@
 | 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
+| 🧱 **同组织另一仓** `daniu-ai-agents`（集成客户端外壳：顶栏排版基座 ＋ 子系统插拔规范） | <a href="https://github.com/ai-autobuddy/daniu-ai-agents" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/daniu-ai-agents</a> |
 
 > 💡 **新标签打开**：按住 **Ctrl**（macOS 为 **⌘**）点击任意链接，可在新标签页打开，不离开本页。
 
@@ -150,6 +151,15 @@ AutoBuddy Framework 把这些工程问题一次性解决掉，让智能体**直�
 > 地基可以共享，房子各有产权。我们开放的是「能装下无数智能体的底座」，而不是底座上跑的每一个业务。
 
 本仓库**不包含**任何子系统的业务实现，也**不包含**可独立运行的完整产品。相关公开信息以白皮书附录 B 为准。
+
+### 🧱 两个仓，两层楼
+
+| 仓 | 层次 | 管什么 |
+| --- | --- | --- |
+| `autobuddy-framework`（本仓） | **框架层** | 宿主生命周期、任务调度、流程编排、权限确认、多端分发 |
+| [`daniu-ai-agents`](https://github.com/ai-autobuddy/daniu-ai-agents) | **外壳层** | 集成客户端的顶栏排版基座 ＋ 可插拔子系统注册表（一个智能体一格菜单） |
+
+> 框架管「活怎么跑顺」，外壳管「智能体住哪儿、怎么排成一条菜单」。两者都开源，但都不含商业子系统实现。
 
 ---
 

@@ -289,6 +289,10 @@ node examples/sample-tool-advisor/index.js
 ▪ `url` 可以是本地页面也可以是远程页面。远程页面由框架统一做宿主管理，你不需要自己处理崩溃隔离和资源回收
 ▪ `live` 是**运行时状态**，不是静态配置。不在线时框架会把它灰掉而不是让用户点了才失败
 
+> 🧱 **排成一条菜单？** 本规范管「子系统的元信息长什么样」；要把多个子系统排成一条可横滚的顶栏菜单（一个智能体一格），
+> 见同组织的外壳仓 [`daniu-ai-agents`](https://github.com/ai-autobuddy/daniu-ai-agents) —— `SUB_META` 六字段是它的超集基础，
+> 外壳用 `shell/config/subsystems.json` 的 `id / name / icon / path / desc / enabled / order` 落成顶栏菜单。
+
 **扩展点数据结构**
 
 | 扩展点 | 字段数 | 说明 |
