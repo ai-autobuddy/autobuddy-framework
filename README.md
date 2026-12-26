@@ -14,7 +14,7 @@
 <div align="center">
 
 <a href="LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.3.0-185FA5?style=flat-square" alt="Version" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.3.1-185FA5?style=flat-square" alt="Version" /></a>
 <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
 <a href="https://www.electronjs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Electron-3%20Layers-47848F?style=flat-square" alt="Electron" /></a>
 <a href="https://github.com/ai-autobuddy/autobuddy-framework#十接入路径" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/MCP-Ready-7C3AED?style=flat-square" alt="MCP Ready" /></a>
@@ -54,7 +54,7 @@
 | 🎯 定位 | 本地优先、可插拔的智能体宿主框架（框架层，不含子系统业务实现） |
 | 📜 许可 | Apache-2.0（商标与品牌资产不在授权范围内） |
 | 🟩 运行时 | Node.js ≥ 18；Electron 三层结构（Main / Renderer / Preload 安全桥） |
-| 🔖 版本 | `v0.3.0` ・ 范围收敛 ＋ 框架层增量同步 |
+| 🔖 版本 | `v0.3.1` ・ 本机边界／传输额度／会话持久化安全修复 ＋ 框架层增量同步 |
 | 📦 当前批次 | 31 个核心模块 + 3 个真机可跑脚本 + 1 个接入示例 |
 | 👥 面向 | AI 智能体团队 ・ 垂直能力提供方 ・ 想把 AI 能力嵌进自己产品的开发者 |
 

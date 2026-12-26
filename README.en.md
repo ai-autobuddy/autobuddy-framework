@@ -14,7 +14,7 @@ Local-first, pluggable agent host framework　｜　Scheduling · Orchestration 
 <div align="center">
 
 <a href="LICENSE" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/License-Apache%202.0-0F6E56?style=flat-square" alt="License" /></a>
-<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.3.0-185FA5?style=flat-square" alt="Version" /></a>
+<a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Version-v0.3.1-185FA5?style=flat-square" alt="Version" /></a>
 <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Node-%E2%89%A518-339933?style=flat-square&amp;logo=node.js&amp;logoColor=white" alt="Node" /></a>
 <a href="https://www.electronjs.org/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Electron-3%20Layers-47848F?style=flat-square" alt="Electron" /></a>
 <a href="https://github.com/ai-autobuddy/autobuddy-framework/pulls" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/PRs-welcome-D4537E?style=flat-square" alt="PRs welcome" /></a>
@@ -51,7 +51,7 @@ Beyond the **agent capabilities of a traditional AI assistant**, its core is a f
 | 🎯 Position | Local-first, pluggable agent host framework (framework layer; no subsystem business logic) |
 | 📜 License | Apache-2.0 (trademarks and brand assets are not licensed) |
 | 🟩 Runtime | Node.js ≥ 18; Electron three-layer structure (Main / Renderer / Preload secure bridge) |
-| 🔖 Version | `v0.3.0` — scope consolidation + framework-layer incremental sync |
+| 🔖 Version | `v0.3.1` — security fixes for local boundaries, transfer limits, and session persistence + framework-layer incremental sync |
 | 📦 This batch | 31 core modules + 3 runnable scripts + 1 integration example |
 | 👥 For | AI agent teams · vertical capability providers · developers embedding AI into their own products |
 
