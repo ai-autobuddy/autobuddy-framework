@@ -31,11 +31,11 @@ Local-first, pluggable agent host framework　｜　Scheduling · Orchestration 
 
 ## 📌 Introduction
 
-**AutoBuddy Framework is the open-sourced framework layer of AutoBuddy, the AI orchestration hub.**
+AutoBuddy Framework is the open-sourced framework layer of AutoBuddy, the AI orchestration hub.
 
-It is a **genuinely multi-device** AI scheduling-and-execution system for the **One-Person Company (OPC)**; it natively supports **multiple AI departments** + **multiple agent subsystems** + **multi-plugin integration** to assemble an **AI legion that stands ready for dispatch at any moment**.
+It is a genuinely multi-device AI scheduling-and-execution system for the One-Person Company (OPC); it natively supports multiple AI departments + multiple agent subsystems + multi-plugin integration to assemble an **AI legion** that stands ready for dispatch at any moment. (Sibling open-source shell-layer repository — the DaNiu-AI Agents layout foundation: [DaNiu-AI-Agents](https://github.com/ai-autobuddy/DaNiu-AI-Agents))
 
-Beyond the **agent capabilities of a traditional AI assistant**, its core is a foundation where **AI agents can move in, get scheduled, and be delivered**: **host lifecycle, task scheduling, workflow orchestration, unified notification, permission confirmation, and multi-device delivery** are all owned by the framework, so integrators focus only on what they do best — and achieve a **private-deployment AI ecosystem loop**.
+Beyond the agent capabilities of a traditional AI assistant, its core is a **foundation** where AI agents can move in, get scheduled, and be delivered: host lifecycle, task scheduling, workflow orchestration, unified notification, permission confirmation, and multi-device delivery are all owned by the framework, so integrators focus only on what they do best — and achieve a **private-deployment AI ecosystem loop**.
 
 > 🟢 **In one line**: the framework keeps the pipeline running and the results collected; the LLM thinks; agents and subsystems execute; you **set the goal** and **make the final call**.
 
@@ -67,7 +67,7 @@ Beyond the **agent capabilities of a traditional AI assistant**, its core is a f
 | 📘 Business whitepaper V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 Operation docs | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 This repository | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
-| 🧱 **Sibling repository** `DaNiu-AI-Agents` (the AI integrated-agent building: top-bar layout foundation + subsystem plugin spec) | <a href="https://github.com/ai-autobuddy/DaNiu-AI-Agents" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/DaNiu-AI-Agents</a> |
+| 🧱 **Sibling repository** `DaNiu-AI-Agents` (the AI integrated-agent building: top-bar layout foundation + subsystem plugin spec) | <a href="https://github.com/ai-autobuddy/DaNiu-AI-Agents" target="_blank" rel="noopener noreferrer">DaNiu-AI-Agents</a> |
 
 <p align="center">
   <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">

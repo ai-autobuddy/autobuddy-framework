@@ -34,11 +34,11 @@
 
 ## 📌 项目介绍
 
-**AutoBuddy Framework 是 AutoBuddy「AI 中枢调度机器人」的框架层开源实现。**
+AutoBuddy Framework 是 AutoBuddy「AI 中枢调度机器人」的框架层开源实现。
 
-它是**真正的可多端运行**的一套**「OPC 一人公司」AI 调度执行系统**；完整支持**多个 AI 部门** ＋ **多个智能体子系统** ＋ **多插件集成**组建的一支**随时听候调遣的 AI 军团**。
+它是真正可多端运行的一套「OPC 一人公司」AI 调度执行系统；完整支持多个 AI 部门 ＋ 多个智能体子系统 ＋ 多插件集成组建的一支随时听候调遣的 **AI 军团**。（同步开源「DaNiu-AI Agents 集成智能体排版基座」外壳层框架：[DaNiu-AI-Agents](https://github.com/ai-autobuddy/DaNiu-AI-Agents)）
 
-它不仅具备**传统 AI 智能助手的 Agent 能力**，而且最核心的是提供一套让 **AI 智能体可以住进来、被调度、被交付的底座**：**宿主生命周期、任务调度、流程编排、统一通知、权限确认、多端分发**，全部由框架承担；接入方只需专注自己最擅长的那部分能力，最终实现**私有化部署的 AI 生态闭环**。
+它不仅具备传统 AI 智能助手的 Agent 能力，而且最核心的是提供一套让 AI 智能体可以住进来、被调度、被交付的**底座**：宿主生命周期、任务调度、流程编排、统一通知、权限确认、多端分发，全部由框架承担；接入方只需专注自己最擅长的那部分能力，最终实现**私有化部署的 AI 生态闭环**。
 
 > 🟢 **一句话**：框架负责让链路跑顺、成果收口；LLM 负责思考；智能体与子系统负责执行；你只负责**给出目标**和**最后那一下拍板**。
 
@@ -70,7 +70,7 @@
 | 📘 商业白皮书 V5.0 | <a href="https://www.daniu-ai.com/autobuddy/whitepaper.html" target="_blank" rel="noopener noreferrer">https://www.daniu-ai.com/autobuddy/whitepaper.html</a> |
 | 📖 操作文档 | <a href="https://daniu-ai.com/autobuddy/docs/" target="_blank" rel="noopener noreferrer">https://daniu-ai.com/autobuddy/docs/</a> |
 | 💻 本仓库 | <a href="https://github.com/ai-autobuddy/autobuddy-framework" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/autobuddy-framework</a> |
-| 🧱 **同组织另一仓** `DaNiu-AI-Agents`（AI 集成智能体大厦：顶栏排版基座 ＋ 子系统插拔规范） | <a href="https://github.com/ai-autobuddy/DaNiu-AI-Agents" target="_blank" rel="noopener noreferrer">https://github.com/ai-autobuddy/DaNiu-AI-Agents</a> |
+| 🧱 **同组织另一仓** `DaNiu-AI-Agents`（AI 集成智能体大厦：顶栏排版基座 ＋ 子系统插拔规范） | <a href="https://github.com/ai-autobuddy/DaNiu-AI-Agents" target="_blank" rel="noopener noreferrer">DaNiu-AI-Agents</a> |
 
 <p align="center">
   <a href="https://www.daniu-ai.com/client/" target="_blank" rel="noopener noreferrer">
